@@ -4,6 +4,8 @@
 -- Mandant : SHC / KBS (MANR = 46) – für andere Mandanten Schema und MANR anpassen
 -- Geprüft : 2026-11-19 (413 Kunden, 381 Zeilen T056AD geändert, 184 LNR: 4 geändert / 180 neu;
 --           Anzeige im SHCWare danach korrekt)
+--           2026-12-02 (665 Kunden, 225 Zeilen T056AD geändert, 223 LNR: 104 geändert / 119 neu;
+--           Excel mit Spalte NAME; Vorschau je Feld = Schritt 2b)
 --
 -- ACHTUNG : Ändert Produktivdaten! Nur auf ausdrücklichen Wunsch, Schritt für Schritt,
 --           AutoCommit in PL/SQL Developer AUS (Extras → Einstellungen → SQL-Fenster).
@@ -22,6 +24,7 @@
 -- -------------------------------------------------------------------------------------
 create table shc.tmp_kd_iln_20261119 (
    adrn           varchar2(8)
+--,name           varchar2(100)     -- falls die Excel eine Namensspalte hat (2026-12-02)
   ,iln_rechnung   varchar2(23)
   ,iln_lieferant  varchar2(23)
   ,kuli           varchar2(20)
@@ -59,6 +62,57 @@ select count(*)                                                    anzahl_excel
   left join shc.t056ad   t on t.manr = 46 and t.sart = 'K' and t.adrn = x.adrn
   left join shc.t337infp u on u.manr = 46 and u.adrn = x.adrn
                           and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'LNR';
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 2b: Vorschau je Feld – wie viele Werte würden gelöscht / geändert / neu?
+--             (vor dem Update; nach dem Update alles 0 außer unveraendert)
+-- -------------------------------------------------------------------------------------
+with v as (
+  select x.adrn
+        ,trim(x.iln_rechnung)  x_ire,  trim(t.iln_rechnung)  d_ire
+        ,trim(x.iln_lieferant) x_ilf,  trim(t.iln_lieferant) d_ilf
+        ,trim(x.kuli)          x_kuli, trim(t.kuli)          d_kuli
+        ,trim(x.verb)          x_verb, trim(t.verb)          d_verb
+        ,trim(x.lnr)           x_lnr,  trim(u.inhalt1)       d_lnr
+    from shc.tmp_kd_iln_20261119 x
+    join shc.t056ad t
+      on t.manr = 46 and t.sart = 'K' and t.adrn = x.adrn
+    left join shc.t337infp u
+      on u.manr = 46 and u.adrn = x.adrn
+     and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'LNR'
+), w as (
+            select '1 ILN_RECHNUNG'  feld, adrn, x_ire  x, d_ire  d from v
+  union all select '2 ILN_LIEFERANT' feld, adrn, x_ilf  x, d_ilf  d from v
+  union all select '3 KULI'          feld, adrn, x_kuli x, d_kuli d from v
+  union all select '4 VERB'          feld, adrn, x_verb x, d_verb d from v
+  union all select '5 LNR'           feld, adrn, x_lnr  x, d_lnr  d from v
+)
+select w.feld
+      ,sum(case when w.x is null     and w.d is not null               then 1 else 0 end) wuerde_geloescht
+      ,sum(case when w.x is not null and w.d is not null and w.x <> w.d then 1 else 0 end) wuerde_geaendert
+      ,sum(case when w.x is not null and w.d is null                   then 1 else 0 end) neu
+      ,sum(case when w.x = w.d or (w.x is null and w.d is null)        then 1 else 0 end) unveraendert
+  from w
+ group by w.feld
+ order by w.feld;
+
+-- Details verdichtet: alter Wert -> neuer Wert, Anzahl (Kunden bei <= 3)
+--   (with v / w wie oben)
+-- select w.feld, w.d wert_shcware, nvl(w.x, '<LÖSCHEN>') wert_excel, count(*) anzahl
+--       ,case when count(*) <= 3 then listagg(w.adrn, ', ') within group (order by w.adrn) end kunden
+--   from w
+--  where w.d is not null and (w.x is null or w.x <> w.d)
+--  group by w.feld, w.d, nvl(w.x, '<LÖSCHEN>')
+--  order by w.feld, 4 desc;
+
+-- Namensprüfung (nur wenn die Excel eine Spalte NAME hat)
+-- select x.adrn, x.name name_excel, t.name name_shcware
+--       ,case when t.adrn is null then 'NICHT GEFUNDEN' else 'Name abweichend' end hinweis
+--   from shc.tmp_kd_iln_20261119 x
+--   left join shc.t056ad t on t.manr = 46 and t.sart = 'K' and t.adrn = x.adrn
+--  where t.adrn is null or upper(trim(t.name)) <> upper(trim(x.name))
+--  order by 4, 1;
 
 
 -- -------------------------------------------------------------------------------------
