@@ -134,6 +134,19 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
 - **Adressen `T056AD`:** `SART = 'K'` Kunden (am häufigsten), `'L'` Lieferanten, `'AN'`, `'AD'` selten.
   Nebentabellen mit `MANR, SART, ADRN`: `T042WKOM` (Kommunikation, `ART` z.B. TEL1/FAX/MHS/WWW),
   `T058ASP` (Ansprechpartner), `T355VERT` (Vertreter je Kunde, `SART='K'`, `LFDNR=1` = Hauptvertreter).
+- **Kommunikation `T042WKOM`** (geprüft 2026-12-02, SHC/MANR 46): PK `MANR, SART, ADRN, PERSNR, KENN,
+  ART, FOLGE`; `PERSNR = 0` = Adresse selbst, `> 0` = Ansprechpartner (`T058ASP.PERSNR`).
+  `ART` ist max. 6 Zeichen und bei SHC **klein** geschrieben: Mail = `email`, `email1`, `email2`
+  (daneben `E-MAIL`, `M-MAIL`; Rechnungsmail `INVOIC`). `TELKZ` = Typ-Kennzeichen:
+  `E` = E-Mail, `T` = Telefon, `F` = Fax, `I` = Internet, `X` unbekannt; bei NULL wird der Typ über
+  `SHC_TelNr_bearbeiten.get_schalt1065` (vermutlich `T065SCH.SCHALT1`) ermittelt.
+  Altdaten: ~105 Mailadressen mit `/` statt `@` (überwiegend `email2`).
+  Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
+  Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
+  Schlüsselfeldern und `TELNR`), `T042WKOM_ORAFLEX` (`RECNUM` beim Insert),
+  `T042WKOM_DATEV` (`shc_Datev.Merke_Adressnummer` → Adresse für DATEV-Export vorgemerkt) und
+  `T042WKOM_LVS` (AFTER, Meldung an LVS-Schnittstelle `uh_T042WKOM_lvs_001`, Fehler nur geloggt).
+  → Massen-Updates lösen DATEV-Vormerkung und LVS-Meldungen je Zeile aus.
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
