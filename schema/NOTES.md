@@ -144,6 +144,8 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   (`queries/t042wkom_mail_schraegstrich.sql`).
   Webadressen gehören unter `ART = 'WWW'`, `KENN = 'K'` (TELKZ meist NULL/`I`); 6 unter Mail-Arten
   erfasste Webadressen am 2026-12-02 umgeschlüsselt (`queries/t042wkom_webadresse_unter_mail.sql`).
+  55 Mail-Einträge ohne Adresse am 2026-12-02 gelöscht (`queries/t042wkom_mail_ohne_adresse.sql`).
+  `BEMERK = 'T056AD.FAX'` o.ä. = Herkunftsvermerk der Datenübernahme.
   Offen: 24 × `www` klein, Webadressen unter `TEL2`/`AVISE`/`DIRW`, 1 × `WWW` mit `TELKZ = 'F'`.
   Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
   Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
