@@ -140,7 +140,8 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   (daneben `E-MAIL`, `M-MAIL`; Rechnungsmail `INVOIC`). `TELKZ` = Typ-Kennzeichen:
   `E` = E-Mail, `T` = Telefon, `F` = Fax, `I` = Internet, `X` unbekannt; bei NULL wird der Typ über
   `SHC_TelNr_bearbeiten.get_schalt1065` (vermutlich `T065SCH.SCHALT1`) ermittelt.
-  Altdaten: ~105 Mailadressen mit `/` statt `@` (überwiegend `email2`).
+  Altdaten: 105 Mailadressen mit `/` statt `@` am 2026-12-02 korrigiert
+  (`queries/t042wkom_mail_schraegstrich.sql`).
   Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
   Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
   Schlüsselfeldern und `TELNR`), `T042WKOM_ORAFLEX` (`RECNUM` beim Insert),
