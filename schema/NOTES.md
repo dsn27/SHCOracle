@@ -86,6 +86,14 @@ je Mandant ein Schema.
 - **Stammdaten aus Excel aktualisieren:** bewährter Ablauf in `queries/t056ad_excel_abgleich_kunden.sql`
   (Hilfstabelle `TMP_…` → Vorschau → Sicherung `<TABELLE>_BAK_YYYYMMDD` → UPDATE/MERGE ohne
   AutoCommit → Prüfung → COMMIT). Excel-Spalten mit ILN/Nummern vorher als Text formatieren.
+  Excel-Spalten im Kundenexport: `LIEFERANTNR` = `T056AD.KULI`, `VERBAND_KDNR` = `T056AD.VERB`,
+  `LNR` = `T337INFP` (`INFOKZ = 'LNR'`, bisher immer gleich `KULI`); `VERB` kann auf eine andere
+  Kundennummer zeigen (Zentrale, z.B. 29280 → 17285).
+  Vor dem Update **Vorschau je Feld** (Schritt 2b: gelöscht/geändert/neu/unverändert) und
+  Namensprüfung ausführen; Regel „leere Excel-Zelle = Wert löschen“ jedes Mal mit dem Benutzer
+  bestätigen (2026-12-02 bestätigt).
+  Läufe: 2026-11-19 (413 Kunden), 2026-12-02 (665 Kunden: 225 × T056AD, 223 × LNR; dabei
+  `KULI`/`LNR` bei 104 Kunden laut Excel von `693634` auf `69363` korrigiert).
 
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
 Nur abgeleitetes, neutrales Wissen – Originale werden nicht im Repo gespeichert.
