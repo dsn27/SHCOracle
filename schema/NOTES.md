@@ -155,7 +155,8 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   `SHC.TMP_WKOM_UNGUELTIG_20261202`). Achtung: `trim()` entfernt nur Leerzeichen, nicht
   CR/LF/Tab → für Randzeichen `regexp_replace(nr, '^[[:space:]]+|[[:space:]]+$', '')`.
   TELKZ vereinheitlicht 2026-12-02: alle Mail-Arten `E`, `WWW`/`www` `I`
-  (`queries/t042wkom_telkz_mail_www.sql`); 21 Ausreißer unter `WWW` (Mail/Telefon/leer) offen.
+  (`queries/t042wkom_telkz_mail_www.sql`); 21 Ausreißer unter `WWW` (Mail/Telefon/leer) bereinigt
+  (`queries/t042wkom_www_ausreisser.sql`). Weitere Mail-Arten neben `email1`/`email2`: `email`.
   Offen: 24 × `www` klein, Webadressen unter `TEL2`/`AVISE`/`DIRW`, 1 × `WWW` mit `TELKZ = 'F'`.
   Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
   Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
