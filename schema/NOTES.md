@@ -161,6 +161,10 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   `T042WKOM_DATEV` (`shc_Datev.Merke_Adressnummer` → Adresse für DATEV-Export vorgemerkt) und
   `T042WKOM_LVS` (AFTER, Meldung an LVS-Schnittstelle `uh_T042WKOM_lvs_001`, Fehler nur geloggt).
   → Massen-Updates lösen DATEV-Vormerkung und LVS-Meldungen je Zeile aus.
+  Geprüft 2026-12-02: `uh_T042WKOM_lvs_001` ist bei SHC leer (`null;`) → LVS ohne Wirkung.
+  `Merke_Adressnummer` (nur `SART` K/L) setzt in `T469DATEV2` (PK `MANR56, SART, ADRN`)
+  `MELDEKZ = '0'` (0 = neu, 1 = in Arbeit, 2 = beendet), `DATUM = sysdate`, `SAC` bzw. legt die
+  Zeile an → Adresse wird beim nächsten DATEV-Personenexport erneut übertragen.
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
