@@ -134,40 +134,47 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
 - **Adressen `T056AD`:** `SART = 'K'` Kunden (am häufigsten), `'L'` Lieferanten, `'AN'`, `'AD'` selten.
   Nebentabellen mit `MANR, SART, ADRN`: `T042WKOM` (Kommunikation, `ART` z.B. TEL1/FAX/MHS/WWW),
   `T058ASP` (Ansprechpartner), `T355VERT` (Vertreter je Kunde, `SART='K'`, `LFDNR=1` = Hauptvertreter).
-- **Kommunikation `T042WKOM`** (geprüft 2026-12-02, SHC/MANR 46): PK `MANR, SART, ADRN, PERSNR, KENN,
-  ART, FOLGE`; `PERSNR = 0` = Adresse selbst, `> 0` = Ansprechpartner (`T058ASP.PERSNR`).
-  `ART` ist max. 6 Zeichen und bei SHC **klein** geschrieben: Mail = `email`, `email1`, `email2`
-  (daneben `E-MAIL`, `M-MAIL`; Rechnungsmail `INVOIC`). `TELKZ` = Typ-Kennzeichen:
-  `E` = E-Mail, `T` = Telefon, `F` = Fax, `I` = Internet, `X` unbekannt; bei NULL wird der Typ über
-  `SHC_TelNr_bearbeiten.get_schalt1065` (vermutlich `T065SCH.SCHALT1`) ermittelt.
-  Altdaten: 105 Mailadressen mit `/` statt `@` am 2026-12-02 korrigiert
-  (`queries/t042wkom_mail_schraegstrich.sql`).
-  Webadressen gehören unter `ART = 'WWW'`, `KENN = 'K'` (TELKZ meist NULL/`I`); 6 unter Mail-Arten
-  erfasste Webadressen am 2026-12-02 umgeschlüsselt (`queries/t042wkom_webadresse_unter_mail.sql`).
-  55 Mail-Einträge ohne Adresse am 2026-12-02 gelöscht (`queries/t042wkom_mail_ohne_adresse.sql`).
-  `BEMERK = 'T056AD.FAX'` o.ä. = Herkunftsvermerk der Datenübernahme.
-  Telefon-Arten: `TEL1`, `TEL2`, `FAX`, `Mobil` (so geschrieben); 3 Telefon-/Faxnummern unter
-  Mail-Arten am 2026-12-02 umgeschlüsselt (`queries/t042wkom_telefon_unter_mail.sql`).
-  9 Mailadressen mit Hochkomma am Anfang/Ende am 2026-12-02 bereinigt
-  (`queries/t042wkom_mail_hochkomma.sql`).
-  Danach alle übrigen ungültigen Mail-Einträge gelöscht (2026-12-02,
-  `queries/t042wkom_mail_ungueltig_loeschen.sql`; gelöschte Zeilen in
-  `SHC.TMP_WKOM_UNGUELTIG_20261202`). Achtung: `trim()` entfernt nur Leerzeichen, nicht
-  CR/LF/Tab → für Randzeichen `regexp_replace(nr, '^[[:space:]]+|[[:space:]]+$', '')`.
-  TELKZ vereinheitlicht 2026-12-02: alle Mail-Arten `E`, `WWW`/`www` `I`
-  (`queries/t042wkom_telkz_mail_www.sql`); 21 Ausreißer unter `WWW` (Mail/Telefon/leer) bereinigt
-  (`queries/t042wkom_www_ausreisser.sql`). Weitere Mail-Arten neben `email1`/`email2`: `email`.
-  Offen: 24 × `www` klein, Webadressen unter `TEL2`/`AVISE`/`DIRW`, 1 × `WWW` mit `TELKZ = 'F'`.
-  Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
-  Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
-  Schlüsselfeldern und `TELNR`), `T042WKOM_ORAFLEX` (`RECNUM` beim Insert),
-  `T042WKOM_DATEV` (`shc_Datev.Merke_Adressnummer` → Adresse für DATEV-Export vorgemerkt) und
-  `T042WKOM_LVS` (AFTER, Meldung an LVS-Schnittstelle `uh_T042WKOM_lvs_001`, Fehler nur geloggt).
-  → Massen-Updates lösen DATEV-Vormerkung und LVS-Meldungen je Zeile aus.
-  Geprüft 2026-12-02: `uh_T042WKOM_lvs_001` ist bei SHC leer (`null;`) → LVS ohne Wirkung.
-  `Merke_Adressnummer` (nur `SART` K/L) setzt in `T469DATEV2` (PK `MANR56, SART, ADRN`)
-  `MELDEKZ = '0'` (0 = neu, 1 = in Arbeit, 2 = beendet), `DATUM = sysdate`, `SAC` bzw. legt die
-  Zeile an → Adresse wird beim nächsten DATEV-Personenexport erneut übertragen.
+- **Kommunikation `T042WKOM`** (geprüft 2026-12-02, SHC/MANR 46):
+  - PK `MANR, SART, ADRN, PERSNR, KENN, ART, FOLGE`; `PERSNR = 0` = Adresse selbst, `> 0` =
+    Ansprechpartner (Join `T058ASP` über `MANR, SART, ADRN, PERSNR`). `KENN` praktisch immer `'K'`.
+    `FOLGE` = Anzeigereihenfolge (nur die ersten 4 sichtbar), Lücken unkritisch.
+  - `ART` max. 6 Zeichen, **Groß-/Kleinschreibung uneinheitlich** → exakt vergleichen bzw. `upper()`:
+    Mail `email`, `email1`, `email2`, `E-MAIL`, `M-MAIL` (alle per `upper(art) like '%MAIL%'`);
+    Rechnungsmail `INVOIC`; Web `WWW` (24 × klein `www`); Telefon `TEL1`, `TEL2`, `FAX`, `Mobil`
+    (selten `MOBIL`), daneben `DIRW`, `PRIVAT`, `CSERV`, `FAX-DW`, `TEL-DW`, `AVISE`, `MHS`.
+  - `TELKZ` = Typ-Kennzeichen: `E` E-Mail, `T` Telefon, `F` Fax, `I` Internet (`X`, `K`, `W`
+    vereinzelt, unbekannt). Bei NULL ermittelt `SHC_TelNr_bearbeiten.get_schalt1065(kenn, persnr,
+    art)` den Typ (vermutlich `T065SCH.SCHALT1`). Seit 2026-12-02: alle Mail-Arten `E`, `WWW` `I`.
+  - `BEMERK = 'T056AD.FAX'` o.ä. = Herkunftsvermerk der Datenübernahme.
+  - Mail-Prüfmuster: `regexp_like(nr, '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')`
+    (streng: Umlaut-Domains/Sonderzeichen gelten als ungültig). `trim()` entfernt nur Leerzeichen,
+    nicht CR/LF/Tab → Randzeichen mit `regexp_replace(nr, '^[[:space:]]+|[[:space:]]+$', '')`.
+  - **Trigger** (alle FOR EACH ROW):
+    `T042WKOM_TELNR` (BEFORE INSERT/UPDATE **OF NR**: `TELNR` = Nummer ohne Sonderzeichen, nur
+    bei `TELKZ` in `T`/`F` → bei Telefon `NR = trim(NR)` mitsetzen; bei Mail `TELKZ = 'E'` setzen,
+    sonst Risiko leeres Pflichtfeld `TELNR`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
+    Schlüsselfeldern und `TELNR`), `T042WKOM_ORAFLEX` (`RECNUM` beim Insert),
+    `T042WKOM_DATEV` (`shc_Datev.Merke_Adressnummer`, nur `SART` K/L: setzt in `T469DATEV2`
+    (PK `MANR56, SART, ADRN`) `MELDEKZ = '0'` (0 neu/1 in Arbeit/2 beendet), `DATUM`, `SAC` bzw.
+    legt die Zeile an → Adresse geht beim nächsten DATEV-Personenexport erneut raus; bei SHC
+    2026-12-02 waren ohnehin alle ~9.400 Kunden mit `MELDEKZ = '0'` vorgemerkt, kein `1`/`2`),
+    `T042WKOM_LVS` (AFTER inkl. DELETE, UserHook `uh_T042WKOM_lvs_001` – bei SHC leer → ohne Wirkung).
+  - **Bereinigung 2026-12-02** (Skripte unter `queries/`, Reihenfolge siehe `queries/README.md`):
+    105 × `/` statt `@`, 6 Webadressen und 3 Telefonnummern unter Mail-Arten umgeschlüsselt,
+    55 leere Mail-Einträge gelöscht, 9 × Hochkomma entfernt, Rand-Leer-/Steuerzeichen getrimmt,
+    übrige ungültige Mail-Einträge gelöscht (Liste: `SHC.TMP_WKOM_UNGUELTIG_20261202`),
+    `TELKZ` für 11.484 Zeilen gesetzt, 21 Ausreißer unter `WWW` bereinigt.
+    Sicherungen: `SHC.T042WKOM_BAK_20261202` (alle Mail-Zeilen vorher), `SHC.T042WKOM_BAK_WWW_20261202`,
+    Hilfstabellen `SHC.TMP_WKOM_*_20261202` (alt/neu je Schritt).
+  - Offen: 24 × `www` klein → `WWW`; Webadressen unter `TEL2`/`AVISE`/`DIRW` (je 2); Kunde 30705
+    leerer `Mobil`-Eintrag; Kunde 15348 vermutlich Tippfehler `dagmarm.ueller@t-online.de`.
+    Andere Mandanten (HS, SLDV, BS) noch nicht geprüft.
+- **Inaktiv-Kennzeichen:** `T056AD.FR3 = '1'` = Kunde/Lieferant inaktiv; `T058ASP.AUTOTEL = '1'` =
+  Ansprechpartner inaktiv (Feldname historisch, laut Kommentar).
+- **E-Rechnung (ungeprüft, aus Kundenabfrage 2026-12-02):** `T679ERK` (PK `MANR, KDNR, ART`;
+  `ART` M = eMail, XR …; mehrere Arten je Kunde möglich → Duplikate beim Join), Zusatzinfos
+  `T337INFP` `INFOKZ` `S10` = Rechnungskennzeichen, `S13` = ZUGFeRD, `LNR`, `REUST`;
+  Branche = `T065SCH` `SART = 'BRANCHE'`, `SCHL = T056AD.KDSTAT`, Text in `TEXT4`.
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
