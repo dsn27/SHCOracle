@@ -150,6 +150,10 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   Mail-Arten am 2026-12-02 umgeschlüsselt (`queries/t042wkom_telefon_unter_mail.sql`).
   9 Mailadressen mit Hochkomma am Anfang/Ende am 2026-12-02 bereinigt
   (`queries/t042wkom_mail_hochkomma.sql`).
+  Danach alle übrigen ungültigen Mail-Einträge gelöscht (2026-12-02,
+  `queries/t042wkom_mail_ungueltig_loeschen.sql`; gelöschte Zeilen in
+  `SHC.TMP_WKOM_UNGUELTIG_20261202`). Achtung: `trim()` entfernt nur Leerzeichen, nicht
+  CR/LF/Tab → für Randzeichen `regexp_replace(nr, '^[[:space:]]+|[[:space:]]+$', '')`.
   Offen: 24 × `www` klein, Webadressen unter `TEL2`/`AVISE`/`DIRW`, 1 × `WWW` mit `TELKZ = 'F'`.
   Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
   Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
