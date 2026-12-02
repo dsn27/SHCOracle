@@ -142,6 +142,9 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   `SHC_TelNr_bearbeiten.get_schalt1065` (vermutlich `T065SCH.SCHALT1`) ermittelt.
   Altdaten: 105 Mailadressen mit `/` statt `@` am 2026-12-02 korrigiert
   (`queries/t042wkom_mail_schraegstrich.sql`).
+  Webadressen gehören unter `ART = 'WWW'`, `KENN = 'K'` (TELKZ meist NULL/`I`); 6 unter Mail-Arten
+  erfasste Webadressen am 2026-12-02 umgeschlüsselt (`queries/t042wkom_webadresse_unter_mail.sql`).
+  Offen: 24 × `www` klein, Webadressen unter `TEL2`/`AVISE`/`DIRW`, 1 × `WWW` mit `TELKZ = 'F'`.
   Trigger (alle BEFORE/AFTER EACH ROW): `T042WKOM_TELNR` (nur bei Änderung von `NR`: `TELNR` =
   Nummer ohne Sonderzeichen, nur wenn `TELKZ` in `T`/`F`), `T042WKOM_NULLTRIG` (NULL → `' '`/0 in
   Schlüsselfeldern und `TELNR`), `T042WKOM_ORAFLEX` (`RECNUM` beim Insert),
