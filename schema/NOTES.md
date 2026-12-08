@@ -80,6 +80,11 @@ je Mandant ein Schema.
   z.B. `'LNR'`. Join: `u.manr = t.manr AND u.adrn = t.adrn AND u.sart56 = t.sart AND u.sart = 'KND'
   AND u.infokz = '…'`. Nicht jeder Kunde hat eine Zeile → `LEFT JOIN`. Per SQL neu angelegte Zeilen
   (nur PK + `INHALT1`) werden im SHCWare korrekt angezeigt.
+  **Immer `SART` und `SART56` mitfiltern** (geprüft 2026-12-08): unter `SART = 'KND'` gibt es neben
+  `SART56 = 'K'` auch `SART56 = 'AD'` (z.B. `INFOKZ = 'M3'`: 1.942 × `K`, 113 × `AD`). Ohne den Filter
+  liefert eine skalare Unterabfrage auf `MANR, INFOKZ, ADRN` zwei Zeilen → ORA-01427.
+  Kunden-Infoschlüssel bei KBS u.a.: `U6M` (Umsatz letzte 6 Monate), `ABCK` (ABC-Kunde), `M3`–`M15`,
+  `S1`–`S16` (Vertriebsmerkmale; Labels im Feldkatalog `T335INFO`).
 - **`T056AD` EDI-/Lieferantenfelder:** `ILN_RECHNUNG`, `ILN_LIEFERANT` (VARCHAR2(23), ILN 13-stellig),
   `KULI` (eigene Kundennr. beim Lieferanten), `VERB` (Verbandsnummer). Leere Werte sind bei MANR 46
   überwiegend NULL (~8.000–8.500 je Spalte), nur ~670 je Spalte `' '` → beim Löschen NULL setzen.
