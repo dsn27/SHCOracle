@@ -80,6 +80,11 @@ je Mandant ein Schema.
   z.B. `'LNR'`. Join: `u.manr = t.manr AND u.adrn = t.adrn AND u.sart56 = t.sart AND u.sart = 'KND'
   AND u.infokz = '…'`. Nicht jeder Kunde hat eine Zeile → `LEFT JOIN`. Per SQL neu angelegte Zeilen
   (nur PK + `INHALT1`) werden im SHCWare korrekt angezeigt.
+  **Immer `SART` und `SART56` mitfiltern** (geprüft 2026-12-08): unter `SART = 'KND'` gibt es neben
+  `SART56 = 'K'` auch `SART56 = 'AD'` (z.B. `INFOKZ = 'M3'`: 1.942 × `K`, 113 × `AD`). Ohne den Filter
+  liefert eine skalare Unterabfrage auf `MANR, INFOKZ, ADRN` zwei Zeilen → ORA-01427.
+  Kunden-Infoschlüssel bei KBS u.a.: `U6M` (Umsatz letzte 6 Monate), `ABCK` (ABC-Kunde), `M3`–`M15`,
+  `S1`–`S16` (Vertriebsmerkmale; Labels im Feldkatalog `T335INFO`).
 - **`T056AD` EDI-/Lieferantenfelder:** `ILN_RECHNUNG`, `ILN_LIEFERANT` (VARCHAR2(23), ILN 13-stellig),
   `KULI` (eigene Kundennr. beim Lieferanten), `VERB` (Verbandsnummer). Leere Werte sind bei MANR 46
   überwiegend NULL (~8.000–8.500 je Spalte), nur ~670 je Spalte `' '` → beim Löschen NULL setzen.
@@ -134,6 +139,11 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
 - **Adressen `T056AD`:** `SART = 'K'` Kunden (am häufigsten), `'L'` Lieferanten, `'AN'`, `'AD'` selten.
   Nebentabellen mit `MANR, SART, ADRN`: `T042WKOM` (Kommunikation, `ART` z.B. TEL1/FAX/MHS/WWW),
   `T058ASP` (Ansprechpartner), `T355VERT` (Vertreter je Kunde, `SART='K'`, `LFDNR=1` = Hauptvertreter).
+  `T042WKOM` (geprüft 2026-12-08, MANR 46): PK `MANR, SART, ADRN, PERSNR, KENN, ART, FOLGE` – je Kunde kann
+  dieselbe `ART` mehrfach vorkommen (nur `FOLGE` verschieden, z.B. 2 × `WWW`), und `ART` ist nicht
+  einheitlich geschrieben (`Mobil`/`MOBIL`) → `upper(art)` vergleichen und in skalaren Unterabfragen
+  `min(nr) keep (dense_rank first order by folge)` verwenden (sonst ORA-01427). `PERSNR = 0` = Eintrag
+  der Adresse selbst (nicht Ansprechpartner).
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
