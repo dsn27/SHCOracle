@@ -341,6 +341,114 @@ In allen Fällen: `VERF → 0`, **`FR3` unverändert**, `ANZAHL` unverändert (m
   - **D.h. der Artikelbestand wird komplett auf die Chargensumme gesetzt** (nimmt auch alle
     anderen Differenzen mit), nicht nur um die ausgebuchte Menge reduziert.
 
+### Warum der Kunde vor der Rechnung nachbuchen muss (Analyse 2026-11-26)
+**Ergebnis in Kürze:** Blech wird doppelt abgebucht – (1) der DIP-Lauf (`UEB_DIP_CHARGENBEST`) bucht die in LogiCAL
+verbrauchte Tafel an der Charge aus und setzt den Artikel auf die Chargensumme, (2) die Rechnung des LogiCAL-Auftrags
+(Auftragsart `LM`) bucht die Blechkomponente (`T086AUP.NEGA` leer = mit Lagerführung) noch einmal ab. HS lässt keine
+negativen Bestände zu (`T070BETR.LAGF = 1`) → Rechnung gesperrt → Kunde legt MAN-Charge an (`SHC036LCV`) → der nächste
+DIP-Lauf nimmt den Artikelzugang zurück, die MAN-Charge bleibt als Leiche. 85 MAN-Chargen (~20 t) 07/2025–26.11.2026.
+Lösungsvorschlag: Konstante `DIAS/LAGERFORTSONDER` (MANR 50, Kennung `LM`, Inhalt `66,69`), Details unten.
+Abfragen: `queries/hs_rechnungssperre_blech_analyse.sql`. Kundenunterlage (Claude Docs, 2026-11-26):
+https://claude.ai/artifact/XGGS3mMvb6ZmLWTX1x9W45
+
+Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisation 08.07.2025:
+- **`IDENT` der LogiCAL-Charge = Tafelgewicht aus LogiCAL** (`**3416.00`, `**2342.40`). Die
+  Schnittstelle setzt die Charge auf dieses Gewicht: WE 3.562 (29.10.2026) → DIP −146 → 3.416.
+- **Der DIP-Abgleich setzt den Artikel bei jedem Lauf, in dem sich eine Charge des Artikels ändert,
+  auf die Chargensumme** (`T092EP VORG 'B' TEXT 'DIP'`). Abgänge aus Rechnungen (`VORG 'A'`) seit dem
+  letzten Lauf werden dabei **zurückgegeben**: 30.10.2026 −138,32 = Charge −146 + Abgang 7,68;
+  12.12.2025 +3.904 = Abgänge 390,4 + 3.562,4 − Charge 48,8; 25.11.2026 +4.151,2 = Abgang 4.831,2 − MAN 680.
+  → Der Artikelbestand folgt LogiCAL (Tafelverbrauch); Rechnungsabgänge wirken nur bis zum nächsten Lauf.
+- **Ablauf, der zur Sperre führt:** Tafel in LogiCAL verbraucht (09.11.2026: Charge 011381 −3.416,
+  Artikel −3.416) → danach Lieferung/Rechnung desselben Materials (LS 430392, 4.831,2 kg) zieht den
+  Artikel ein zweites Mal ab → verfügbarer Bestand −2.687,2 → Rechnung gesperrt (`T070BETR.LAGF = 1`,
+  keine negativen Bestände, bestätigt) → Nachbuchung von Hand.
+- **Die Nachbuchung erzeugt die Leichen:** 23.11.2026 `SHC036LCV` (forconi) legt MAN-Charge 011438
+  (2.700) an **und** bucht den Artikel +2.700 (EP 27, ohne Text); erst danach die Rechnung (EP 28,
+  `DATWZ` = Lieferscheindatum 12.11.). Der nächste Abgleich nimmt den Artikelzugang wieder zurück,
+  die MAN-Charge bleibt dauerhaft → Chargensumme und Artikel zu hoch. Gleiches Muster am 30.07.2025
+  (Artikel +8.927,2, MAN 010289 680). Erklärt die laufend neuen MAN-Chargen.
+- `T092EP.EPNR` ist die Buchungsreihenfolge; `DATWZ` kann davor liegen (Lieferscheindatum).
+  `T092EP.MENGE` ist bei `A` positiv gespeichert (EK192 zeigt negativ).
+- LogiCAL übergibt mit dem Auftrag (`T620LP`, `KALK2`) Materialartikel und Gewicht der Position
+  und je verwendeter Tafel einen Satz 4 (Chargenteil, `feld3` = Charge, `feld8` = Gewicht).
+
+- **Bestätigt über alle MAN-Chargen (Abfrage 2026-11-26, `T036HIST` I/MAN seit 07/2025):** 85 MAN-Chargen
+  (rund 20 t) in 16 Monaten, fast alle `SHC036LCV` (v.a. forconi, ebleuel, henkel). Bei praktisch allen folgt
+  direkt danach (`EPNR` +1 bis +2) der Rechnungsabgang `VORG 'A'` desselben Artikels/Lagers, mit
+  Lieferscheindatum vor der Nachbuchung → MAN-Charge = Behelf, um die Rechnung freizubekommen.
+  Ausnahmen: Umbuchung 69 → 66 (101001, ±4), eine Gutschrift (`GL-`, Menge negativ), zwei MAN-Chargen
+  vom 26.11.2026 ohne Rechnung (noch offen).
+- Die Artikelbuchung beim Anlegen einer MAN-Charge (`VORG 'B'`, ohne Text) ist meist **größer als die
+  Charge** (z.B. MAN 26 → Artikel +2.756): `SHC036LCV` setzt den Artikel offenbar ebenfalls auf die
+  Chargensumme und gibt dabei die Rechnungsabgänge seit dem letzten DIP-Lauf zurück.
+- 8 Fälle mit Rechnungsabgang **0,01 kg**: LogiCAL übergibt bei `OhneMaterialKosten` (Kundenmaterial)
+  den Materialartikel mit Gewicht 0,01 (`SHCWareExportHelper`, `feld4 = "0,01"`); auch das sperrt die
+  Rechnung, wenn der Artikel ≤ 0 steht.
+- Mögliche Stellschrauben (Kommentare, ungeprüft): `T070BETR.LAGF` (1 = keine negativen Bestände,
+  ganzer Betrieb), `T069BLAG.RES09` (Lagerführung je Lager), `T051ART.NEGA` / `T086AUP.NEGA`
+  (0/1 = mit Lagerführung, 2 = ohne Lagerführung, je Artikel bzw. Auftragsposition).
+- **Stand HS (geprüft 2026-11-26):** `T070BETR.LAGF = 1` für MANR 50 → negative Bestände gesperrt (Ursache der
+  Rechnungssperre bestätigt). `T069BLAG.RES09` für Lager 66/69 leer. `T051ART.NEGA` der Artikel mit Lager 66/69:
+  meist leer (15.804), `0` 846, `1` 16, `2` 74. `T086AUP.NEGA` Lager 66: `2` 1,41 Mio., leer 0,90 Mio., `0` 0,32 Mio.
+  (Lager 69 ähnlich) → Positionen ohne Lagerführung sind gängig.
+- Lieferschein → Auftrag: `T082AULI` (PK `MANR, AINR, LAUF`, `BLNR` = Lieferscheinnr. = `T092EP.BLNR`).
+- **Aufbau eines LogiCAL-Auftrags in `T086AUP`** (5 Lieferscheine geprüft 2026-11-26, HS): je Teil ein
+  Paket-Hauptartikel `800…` (`KZSL = 1`, `NEGA` meist `0`), darunter Komponenten (`KZSL = 2`): der
+  **Blechartikel mit `NEGA` NULL** (= mit Lagerführung, bucht Abgang und prüft Bestand), Verschnitt/Schrott
+  `80019000` mit negativer Menge und Anarbeitung `444`, `105`, `333` (`KZMA = 1`) jeweils mit `NEGA = 2`.
+  `T086AUP.NEGA` entspricht in allen Fällen `T051ART.NEGA` → wird offenbar beim Anlegen aus dem Artikel übernommen.
+  Kundenmaterial: Blechkomponente mit Menge 0,01.
+- **Code mit `T620LP` (Owner HS, `all_source`, 2026-11-26):** Import der LogiCAL-Aufträge = Package
+  **`SHC043`**, Funktion `kalk2_verarbeite_auftrag` (Z. ~6423–9148) mit `kalk2_pruef_auftrag` (Auftragsart aus
+  Konstante `DIAS/KALK2_AART`, Lager aus `feld19`/`feld12`), `kalk2_aufbau_83` (Längen `T083LAE`),
+  `kalk2_aufbau_charge` (Satz 4 Chargenteil, Verweis Satz 2 `feld17` → Satz 4 `feld6`, WE-Nr. `feld10` = `T036MENG.LAGO`),
+  `kalk2_charge_verbraucht` (`feld3 = 'V'`, `T034TRZU`). `SHC043` setzt **kein** `NEGA` – die Position übernimmt es in
+  `SHC_AB001` aus dem Artikel (`row_t086aup.nega := LTRIM(row_t051art.nega)`, Z. 6239/35704; Z. 35708: bei Geschäftsart
+  ohne Lagerführung wird `NEGA` auf 2 gesetzt). `SHC_FAKT` Z. ~4437 hat eine Sonderbehandlung für Artikel aus
+  `T620LP` mit `satzart = 'KALK2'`; `SHC_AB001A` Z. ~13843 liest Bestands-/Schrottkonto aus `T620LP`.
+  Fehlermeldung bei Sperre: `SHC_AB001` Z. 12144 „Negative Bestände nicht erlaubt. Bitte ändern Sie die Liefermenge!“.
+  Weitere Konstante: `DIAS/VERFNEGA` (`SHC_EK010_3`).
+- **`SHC043.kalk2_aufbau_charge`** (Code gelesen 2026-11-26): je Chargensatz aus LogiCAL sucht der Import die Charge
+  direkt über `LAGO` (Parameter WE-Nr., `feld10` – im KALK2-Pfad fest `'0'`, siehe „SHC043 (Package-Export …)“) oder über `T034TRZU.FREI_6 = Charge`
+  (erst mit `VERF > 0`, dann ohne) → `T036MENG.IDENT = T034TRZU.TRNR`, `LAGO = ZUNR`. Gefunden: `UPDATE t036meng SET verf =
+  verf − Menge` (Anzahl bleibt) und Auftragslängensatz `T037APKL`/`T637APKL` (`LTYP 'T'`, `AIBENR` = Auftrag). Nicht gefunden:
+  nur `shc_protokoll('FM','SHC043','Keine Chargenzuordnung möglich! …')`, Import läuft weiter. Kein Zugriff auf `T075LAG`.
+  `kalk2_charge_verbraucht` (Satz 5, `feld3 = 'V'`): Charge `VERF = 0, ANZAHL = 0`.
+- `SHC_FAKT.pruef_158_sonder` („Sonderfunktion für Fa. Drösser“): TRUE, wenn `T620LP` (`MANR, AINR, PONR`) zur
+  Position einen Satz `KALK2` mit `feld3 = ARNR` hat. Aufrufer noch nicht gelesen.
+- `SHC_AB001A.storno_umbuchung` liest nur `satzart = 'KALKH'` („nur für Herzau“, 2011) – LogiCAL schreibt heute `KALK2`.
+- `SHC_FAKT.pruef_158_sonder` wird nur in der Statistik (`T096STAT`, `arnr_96`/`menge_96`, Pakete `verb_stl = 'H'`) genutzt –
+  keine Wirkung auf Bestand oder Bestandsprüfung.
+- **`SHC_AB001_L.CheckIsLagerfuehrung`** (gelesen 2026-11-26) – Position **ohne** Lagerführung, wenn (in dieser Reihenfolge):
+  0 `T069BLAG.RES09 = 'N'` (Positionslager) · 1 Sammelartikel (`SAMM > 0`) · 2 Auftragsart `T012AART.PA06 < 1` ·
+  3 `T081AUK.WERTKZ = 'J'` · 4 Paket-Hauptartikel (`KZSL = '1'`) · 5 `NEGA = '2'` oder `SUBSTR(T086AUP.REST,18,1) = '2'` ·
+  6 Geschäftsart `SUBSTR(T086AUP.REST,10,1)` mit `T065SCH SART='GA' ZAHL2 = 1` (setzt `NEGA := '2'`) · 7 Lieferung `STAT = '9'` ·
+  8 `T012AART.PA111` 1–7 (innerbetriebliche Verrechnung) · **9 Konstante `DIAS/LAGERFORTSONDER`** (seit 08/2025, MA:443130):
+  `shc_get_konstante('DIAS','LAGERFORTSONDER', MANR, AART, '-1')` = Liste von Lagernummern; liegt die Position in einem
+  dieser Lager → ohne Lagerführung. Aktive Konstanten: `T323FKON` (`APPTYP, KONSTANTE, MANR, KENNUNG, INHALT`),
+  Doku: `T322DKON`.
+- **Stand HS (2026-11-26):** `KALK2_AART`, `LAGERFORTSONDER`, `VERFNEGA` sind in `T323FKON` **nicht gesetzt**. Doku
+  (`T322DKON`): `KALK2_AART` = Auftragsart für Aufträge aus der KALK2-Schnittstelle (je Betrieb, Kennung = Kunde);
+  `LAGERFORTSONDER` Inhalt = Lager ohne Lagerführung (Komma getrennt), Betrieb, **Kennung = Auftragsart**;
+  `VERFNEGA` = beim Zubuchen negativen Bestand auf 0 heben (Kennung = Lager, Default N).
+  Die 5 geprüften LogiCAL-Aufträge haben `AART = 'LM'`. `T092EP.TEXT` bei Abgängen = `AART-Kundenname` (`LM-…`, `LE-…`, `GL-…`).
+  `T012AART` PK `MANR, AART06`, Text `TEXT06`. `T620LP.MANR/AINR/PONR` = angelegter Auftrag (Kennzeichnung nach Import).
+- **Auftragsarten HS seit 07/2025 vs. LogiCAL** (`EXISTS T620LP satzart 'KALK2'`, 2026-11-26): `LM` „Lieferschein (ST.3)“
+  **nur LogiCAL** (9.380 Aufträge); `AM` „Lieferangebot“ fast nur LogiCAL (Angebote); `LE` gemischt (25 LogiCAL, 1.066 andere,
+  davon 256 mit Blechkomponente); `LS`, `AL`, `GL`, `GD`, `BV`, `AB` (fast) nur ohne LogiCAL. In `LM`-Aufträgen 199 Aufträge /
+  226 Positionen „Einzelposition mit Lagerführung“ in Lager 66/69 (würden mit `LAGERFORTSONDER` LM/66,69 keinen Bestand mehr
+  buchen): 71 Artikel, davon `295151` „Laserdummy“ 141 Positionen mit Menge 0; Rest je 1–9 Positionen Handelsware/Zukauf
+  (Hebelschlösser, Schrauben, Gitterroste, Rohre, Flachstahl 3.477 kg, Dübelmörtel, Lohnleistungen wie lackieren/beizen).
+  Geprüft: alle außer `100902` (ALMg3) **ohne Chargen und ohne Tafeln in LogiCAL** = echte Handelsware/Zukauf (68 Artikel,
+  ~85 Positionen in 16 Monaten). LogiCAL übergibt das Lager nur im Kopf (`T620LP` Kopfsatz `feld19`), nicht je Position.
+- **Lösungsvorschlag (Stand 2026-11-26, noch nicht entschieden):** A) `T323FKON` `DIAS/LAGERFORTSONDER`, MANR 50, Kennung `LM`,
+  Inhalt `66,69` → Positionen von LogiCAL-Aufträgen in 66/69 ohne Lagerführung (Nebenwirkung: Handelsware oben bucht keinen
+  Abgang mehr); B) Handelsware aus anderem Lager (braucht Lager je Position in LogiCAL/`SHC043`); C) `SHC043` setzt `NEGA = 2`
+  nur an Blechkomponenten (`KZSL = 2`) – SHC-Code. Statistik/Rohertrag ohne Lagerführung mit SHC klären.
+- `DIP_MATERIAL` enthält **nicht nur Bleche**, sondern auch Handelsware/Zukaufteile, die LogiCAL verkauft → „Artikel in
+  `DIP_MATERIAL`“ ist kein Kriterium für Blech. Blech = Artikel mit Chargen `T036MENG LTYP 'T'` / Tafeln in `DIP_BLECHE`.
+
 ### Bereinigung – Stand und nächste Schritte
 - Entscheidung Benutzer: zuerst nur die 215 Chargen in SHCWare abbauen (LogiCAL führend für
   Chargen); Artikelbestand bleibt, Korrektur später per Inventur.
@@ -367,5 +475,43 @@ In allen Fällen: `VERF → 0`, **`FR3` unverändert**, `ANZAHL` unverändert (m
 - **Projekt abgeschlossen (2026-11-25):** Kunde wollte nur die MAN-Chargen ausbuchen; keine
   weiteren Änderungen. Die folgenden Punkte sind **nicht beauftragt**, nur zur Info:
 - Nicht bereinigt: übrige 36 Leichen (22 Sternchen, 12 IDENT leer, 2 sonstige – inkl. 7 „anderer Artikel“).
-- Ungeklärt: Warum werden `MAN`-Chargen angelegt (Prozess)? Es entstehen laufend neue. Was ist Lager 69? Mengenabgleich der
-  aktiven Chargen gegen LogiCAL (Gewicht der Tafeln) – Spalten von `DIP_BLECHE` noch unbekannt.
+- ~~Ungeklärt: Warum werden `MAN`-Chargen angelegt?~~ **Geklärt 2026-11-26:** Behelf, um gesperrte Rechnungen von
+  LogiCAL-Aufträgen freizubekommen – siehe „Warum der Kunde vor der Rechnung nachbuchen muss“.
+- **`SHC043` (Package-Export vom Benutzer, gelesen 2026-11-26, Code nicht im Repo; Zeilen = Package-Datei):**
+  - Kundenweiche `gshc043_anw` aus Konstante `DIAS/SHC043_ANW` (je Betrieb); leer → in `kalk2_pruef_auftrag` `'DROESSER'`,
+    in `kalkH_pruef_auftrag` `'HERZAU'`. Im KALK2-Pfad gibt es Sonderzweige für `'HERZAU'` (Z. 8027, 8137).
+    **HS (geprüft 2026-11-26): `T323FKON` `SHC043_ANW` = `HERZAU`** (MANR und Kennung leer = gilt für das ganze Schema).
+  - Unterkomponenten-Schleife in `kalk2_verarbeite_auftrag` Z. ~7986–8353: Cursor `ct620lp_uk` = alle Sätze `feld1 = '3'`
+    mit `feld11` = Verknüpfung der Hauptposition (`feld15`) – Blech **und** Anarbeitung. Je UK: `shc_ab001.initposition`
+    (Z. 8038/8040) → Setter `SHC_AB001_I.Set_t086aup_beme/vkpr/eipr`, `Set_t087poli_menge` → `SHC_AB001.SavePosition(FALSE)`
+    (Z. 8220) → Chargen (`ct620lp_ch`, Satz 4 mit `feld6` = UK-`feld12`) → `kalk2_aufbau_charge(..., inLago => '0')`.
+  - **Korrektur:** Im KALK2-Pfad übergibt `SHC043` `inLago` fest `'0'` → Charge wird immer über `T034TRZU.FREI_6` gesucht;
+    `feld10` von LogiCAL spielt dort keine Rolle (nur im KALKH-Pfad, Z. ~10469). Menge = `feld8` (+ `feld11`).
+  - `eipr` wird nur gesetzt, wenn `feld9 != 0`; LogiCAL schickt `feld9 = "0"` → Einstandspreis kommt aus SHCWare.
+  - **Weg C konkret:** in der UK-Schleife zwischen `initposition` und `SavePosition` `NEGA` auf `'2'` setzen
+    (`SHC_AB001_I.Set_t086aup_nega`, wie `SHC_AB001A` Z. 8192), z.B. nur bei `gshc043_anw = 'HERZAU'` oder hinter neuer
+    Konstante. Alle UKs (auch Anarbeitung, die ohnehin `NEGA = 2` hat) – Handelsware kommt als Satz 2 ohne UK, bleibt mit
+    Lagerführung. Wirkt nur für neu eingegliederte Aufträge.
+- **Setter (gelesen 2026-11-26):** `SHC_AB001_I.Set_t086aup_nega(inoutValue IN OUT t086aup.nega%TYPE)` prüft
+  `SHC_AB001_L.CheckAenderungen(0,'T086AUP','NEGA',…)` (sonst `raise_application_error -20001`); bei Wechsel `0 → 2` und
+  `GetStatusPosition() in (0,2)` (laut Kommentar nicht in Erfassung) und `CheckIsLagerfuehrung` →
+  `shc_ab001.SaveLagerbestand(manr, lanr, arnr, -meng, -rume, 0, 0, …)` = Bestand der Position zurückbuchen; danach
+  `row_t086aup.nega := inoutValue; UpdateStatusPosition`. → Im Import direkt nach `initposition` setzen (Menge/Rückstand 0).
+  `Set_t086aup_rest_nega` setzt `REST` Stelle 18. `SavePosition2` setzt `NEGA` aus dem Artikel nur im Sammelartikel-Zweig;
+  sonst nur `LoadPositionDefaults` (Z. 6239) und „Kaputt“-Geräte.
+- Änderungsvorschlag für SHC (Code, Fragen, Test): `shc-aenderungen/SHC043_HERZAU_UK_ohne_Lagerfuehrung.md`.
+- Weiter offen: Was ist Lager 69? Mengenabgleich der aktiven Chargen gegen LogiCAL (Gewicht der Tafeln).
+
+### Rechnungssperre – Stand (2026-11-26)
+- Kundenunterlage erstellt (Link oben), Empfehlung Weg A (`LAGERFORTSONDER` LM/66,69), C (SHC043 setzt `NEGA = 2` nur an
+  der Blechkomponente) als dauerhafte Lösung. **Wartet auf:** Freigabe Kunde, Klärung mit SHC (Konstante in der
+  Version wirksam? Statistik/Einstandspreis/Rohertrag ohne Lagerführung? Kosten C).
+- Danach: Konstante setzen, an nächster LogiCAL-Rechnung prüfen; erst dann neue MAN-Chargen 011438 (2.700 kg, 103802),
+  011453 (300 kg, 1016008), 011454 (270 kg, 100230) wie am 25.11. ausbuchen (`queries/hs_blechchargen_man_ausbuchen.sql`,
+  Datum/Erwartungswerte anpassen).
+- Bis dahin: Kunde soll keine MAN-Chargen mehr anlegen.
+- Offen, nicht beauftragt: 256 `LE`-Aufträge ohne LogiCAL (seit 07/2025) verkaufen Blech aus 66/69 – Abgang wird vom
+  nächsten DIP-Lauf vermutlich zurückgenommen, Charge bleibt → möglicherweise zweite Quelle zu hoher Chargenbestände.
+- LogiCAL-Seite (Repo LogiCal, `SHCWareExportHelper`): Kundenmaterial geht mit 0,01 kg raus (`OhneMaterialKosten`);
+  `SHC043` sucht die Charge im KALK2-Pfad nur über `T034TRZU.FREI_6` (LAGO fest `'0'`) und findet sie offenbar meist
+  nicht (keine `T036HIST`-Einträge aus dem Import bei 103802) – fände er sie, würde zusätzlich zum DIP-Lauf abgebucht.
