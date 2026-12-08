@@ -6,6 +6,15 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 |---|---|---|
 | `t056ad_excel_abgleich_kunden.sql` | Kundenstamm (ILN, KULI, VERB, LNR) aus Excel-Liste aktualisieren | DML |
 | `kbs_bestandsdatei_lager72.sql` | Bestandsdatei Lager 72 (KBS) | SELECT |
+| `kbs_kundenliste_vertriebsmerkmale.sql` | Kunden eines Vertreters mit Vertriebsmerkmalen (T337INFP), KBS | SELECT |
+| `kbs_kundenliste_kontaktdaten.sql` | Kundenliste mit Anschrift, Kontaktdaten, Branche, Vertretern, letztem Kontakt, KBS | SELECT |
+| `shc_kunden_stammdaten_umsatz.sql` | Kundenstammdaten mit Umsatz je Geschäftsjahr, KBS – **Entwurf, ungeprüft** | SELECT |
+| `t093nr_seriennummern_nachpflegen.sql` | Seriennummern zu gelieferter Auftragsposition nachtragen (T093NR), KBS | DML |
+| `t499isel7_alten_lsql_wiederfinden.sql` | Überschriebenen Abfragetext des Datenversands (T499ISEL7.LSQL) wiederfinden | SELECT (legt Hilfstabelle `TMP_…` an) |
+| `hs_blechchargen_abgleich_logical.sql` | Blech-Chargen mit Bestand in SHCWare ohne aktives Blech in LogiCAL, HS | SELECT |
+| `hs_blechchargen_ausbuchliste_kunde.sql` | Kundenliste der auszubuchenden Blech-Chargen, HS | SELECT |
+| `hs_blechchargen_man_ausbuchen.sql` | Von Hand eingebuchte Blech-Chargen (MAN) ausbuchen, HS | DML |
+| `hs_rechnungssperre_blech_analyse.sql` | Ursache der Rechnungssperren bei Blechartikeln aus LogiCAL-Aufträgen, HS | SELECT |
 
 ### Bereinigung Kommunikation `T042WKOM` (SHC, 2026-12-02) – in dieser Reihenfolge
 1. `t042wkom_mail_schraegstrich.sql` – `/` statt `@` (enthält die Sicherung aller Mail-Zeilen)
