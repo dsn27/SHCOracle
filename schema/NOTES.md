@@ -139,6 +139,11 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
 - **Adressen `T056AD`:** `SART = 'K'` Kunden (am häufigsten), `'L'` Lieferanten, `'AN'`, `'AD'` selten.
   Nebentabellen mit `MANR, SART, ADRN`: `T042WKOM` (Kommunikation, `ART` z.B. TEL1/FAX/MHS/WWW),
   `T058ASP` (Ansprechpartner), `T355VERT` (Vertreter je Kunde, `SART='K'`, `LFDNR=1` = Hauptvertreter).
+  `T042WKOM` (geprüft 2026-12-08, MANR 46): PK `MANR, SART, ADRN, PERSNR, KENN, ART, FOLGE` – je Kunde kann
+  dieselbe `ART` mehrfach vorkommen (nur `FOLGE` verschieden, z.B. 2 × `WWW`), und `ART` ist nicht
+  einheitlich geschrieben (`Mobil`/`MOBIL`) → `upper(art)` vergleichen und in skalaren Unterabfragen
+  `min(nr) keep (dense_rank first order by folge)` verwenden (sonst ORA-01427). `PERSNR = 0` = Eintrag
+  der Adresse selbst (nicht Ansprechpartner).
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
