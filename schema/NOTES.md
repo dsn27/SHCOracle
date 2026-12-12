@@ -98,7 +98,26 @@ je Mandant ein Schema.
   Namensprüfung ausführen; Regel „leere Excel-Zelle = Wert löschen“ jedes Mal mit dem Benutzer
   bestätigen (2026-12-02 bestätigt).
   Läufe: 2026-11-19 (413 Kunden), 2026-12-02 (665 Kunden: 225 × T056AD, 223 × LNR; dabei
-  `KULI`/`LNR` bei 104 Kunden laut Excel von `693634` auf `69363` korrigiert).
+  `KULI`/`LNR` bei 104 Kunden laut Excel von `693634` auf `69363` korrigiert),
+  2026-12-11 (5.018 Kunden, Rechnungsmail `Invoic` + Namen + ZUGFeRD, siehe
+  `queries/t042wkom_invoic_excel_abgleich.sql`).
+  **Excel-Kopfzeilen der KBS** (Mario Krancher): Zeile 1 = Tabelle, Zeile 2 = Spalte, z.B.
+  `T056ADK` = `T056AD` mit `SART = 'K'`, `T337INFP_1` / `INHALT1_S13` = `T337INFP.INHALT1` mit
+  `INFOKZ = 'S13'`. Spalte `Name2` = `T056AD.ERGB` (Name3/Name4 heißen gleich).
+  **Stolperfallen beim Excel-Import (2026-12-11):**
+  - Hyperlink-Bereiche in der Excel (z.B. `F3078:F3178`) tragen einen Anzeigetext; Werkzeuge wie
+    openpyxl (normaler Lesemodus) füllen damit **leere** Zellen → nur Zellwerte lesen
+    (openpyxl `read_only=True`) und Auffälligkeiten mit dem Benutzer gegenprüfen.
+  - Einfügen per Zwischenablage ins Grid verfälscht Zeichen außerhalb Latin-1 bzw. Windows-1252-
+    Sonderzeichen (– ´ ‘), in der DB als Bytes 0x96/0x91 gespeichert → in Namensfeldern den
+    DB-Wert übernehmen statt den Excel-Wert (Prüfung mit `dump(spalte)`).
+  - `trim()` entfernt keine geschützten Leerzeichen (0xA0) → solche Werte erscheinen in der
+    Vorschau als „geändert“, obwohl sie gleich aussehen.
+  - Exporte, die aus SHCWare stammen, können Felder leer zeigen, die in SHCWare gefüllt sind
+    (2026-12-11: 106 × `ERGB`) → Löschungen in Namensfeldern immer einzeln vorlegen; gewollt war nur das
+    Entfernen von Nummern (GLN/ILN/VAT, „ZR-NR. … Abrechnung Gilde“, „Kreditor …“) und Einzelfälle.
+  - Während des Abgleichs kann parallel in SHCWare gepflegt werden → Detailabfrage (alt → neu)
+    direkt vor dem Update wiederholen und mit dem ersten Export vergleichen.
 - **Automatischer Datenversand `T499ISEL7`** (geprüft 2026-11-22, SHC): PK `AUSART` (Name der
   Ausgabeart, **kein** `MANR`), Abfrage in `LSQL` (CLOB). Keine Historie, keine Sicherungskopie in
   irgendeinem Schema. Der Versandjob läuft um ca. **05:00** und erzeugt je Ausgabeart mehrere
@@ -227,7 +246,7 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
     `FOLGE` = Anzeigereihenfolge (nur die ersten 4 sichtbar), Lücken unkritisch.
   - `ART` max. 6 Zeichen, **Groß-/Kleinschreibung uneinheitlich** → exakt vergleichen bzw. `upper()`:
     Mail `email`, `email1`, `email2`, `E-MAIL`, `M-MAIL` (alle per `upper(art) like '%MAIL%'`);
-    Rechnungsmail `INVOIC`; Web `WWW` (24 × klein `www`); Telefon `TEL1`, `TEL2`, `FAX`, `Mobil`
+    Rechnungsmail **`Invoic`** (genau so geschrieben, Teil des PK); Web `WWW` (24 × klein `www`); Telefon `TEL1`, `TEL2`, `FAX`, `Mobil`
     (selten `MOBIL`), daneben `DIRW`, `PRIVAT`, `CSERV`, `FAX-DW`, `TEL-DW`, `AVISE`, `MHS`.
   - `TELKZ` = Typ-Kennzeichen: `E` E-Mail, `T` Telefon, `F` Fax, `I` Internet (`X`, `K`, `W`
     vereinzelt, unbekannt). Bei NULL ermittelt `SHC_TelNr_bearbeiten.get_schalt1065(kenn, persnr,
@@ -257,11 +276,24 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
     (3 Kunden 2 × `WWW`, 1 Kunde 2 × `Mobil`) → in skalaren Unterabfragen
     `min(nr) keep (dense_rank first order by folge)` verwenden (sonst ORA-01427), `upper(art)`
     vergleichen. Beispiel: `queries/kbs_kundenliste_kontaktdaten.sql`.
+  - **Rechnungsmail `Invoic` / Art `Lager`** (geprüft 2026-12-11, MANR 46): `FOLGE` ist je Art fest
+    (`Invoic` immer 13, `Lager` immer 8) → neue Einträge mit dieser `FOLGE` anlegen. Das Feld
+    **„KommKz.“** der SHCWare-Maske ist `TELKZ` („e-mail“ = `E`). Neu anlegen per SQL funktioniert mit
+    `MANR, SART, ADRN, PERSNR = 0, KENN = 'K', ART, NR, FOLGE, TELKZ = 'E', TELNR = ' '`
+    (`RECNUM` setzt der Trigger). Stand nach dem Lauf 2026-12-11: 1.871 × `Invoic`, 243 × `Lager`
+    (241 Kunden, 2 Lieferanten), alle `TELKZ = 'E'`. Kunde 33000 „Krancher“ = Marios eigene
+    Adresse (Test), auch 15952/33982 hatten seine Mail als Platzhalter unter `Invoic`.
   - Offen: 24 × `www` klein → `WWW`; Webadressen unter `TEL2`/`AVISE`/`DIRW` (je 2); Kunde 30705
     leerer `Mobil`-Eintrag; Kunde 15348 vermutlich Tippfehler `dagmarm.ueller@t-online.de`.
     Andere Mandanten (HS, SLDV, BS) noch nicht geprüft.
 - **Inaktiv-Kennzeichen:** `T056AD.FR3 = '1'` = Kunde/Lieferant inaktiv; `T058ASP.AUTOTEL = '1'` =
   Ansprechpartner inaktiv (Feldname historisch, laut Kommentar).
+- **ZUGFeRD:** `T337INFP` mit `SART = 'KND'`, `SART56 = 'K'`, `INFOKZ = 'S13'`, `INHALT1` = `'0'`/`'1'`
+  (geprüft 2026-12-11; bei den 1.802 Kunden der Liste gesetzt). ZUGFeRD ohne Rechnungsmail ist laut KBS in Ordnung.
+- **`T056AD.NAME4`** ist Pflichtfeld (leer = `' '`) und dient bei KBS als Gruppen-/Verbandskürzel
+  (z.B. `REWE`, `EDE`, `CIT` = Chefs Culinar, `ZEN` = Gilde-Zentrale, `BAN` = BÄKO, `Media`, `HAS`).
+- **Transgourmet-Lieferantennummer** (`KULI`/`LNR`) ist `1014658`; bis 2026-12-11 stand bei 47 Kunden
+  der Zahlendreher `1014568`.
 - **E-Rechnung (ungeprüft, aus Kundenabfrage 2026-12-02):** `T679ERK` (PK `MANR, KDNR, ART`;
   `ART` M = eMail, XR …; mehrere Arten je Kunde möglich → Duplikate beim Join), Zusatzinfos
   `T337INFP` `INFOKZ` `S10` = Rechnungskennzeichen, `S13` = ZUGFeRD, `LNR`, `REUST`;
