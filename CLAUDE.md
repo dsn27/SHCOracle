@@ -77,6 +77,9 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
   2026-11-25 ausgebucht (inkl. Artikel-Abgleich). Ursache der MAN-Chargen geklärt (2026-11-26): Rechnungen von
   LogiCAL-Aufträgen (`LM`) buchen das Blech ein zweites Mal ab, HS sperrt negative Bestände; Lösungsvorschlag
   Konstante `LAGERFORTSONDER` wartet auf Kunde/SHC – Details in `NOTES.md`, Abschnitt „LogiCAL“.
+- Excel-Pflegelisten der KBS: Kopfzeile 1/2 = Tabelle/Spalte (`T056ADK` = `T056AD` mit `SART='K'`);
+  Abläufe in `queries/t056ad_excel_abgleich_kunden.sql` und `queries/t042wkom_invoic_excel_abgleich.sql`,
+  Stolperfallen beim Excel-Import in `NOTES.md`.
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine
   Originale/Kundendaten ins Repo.
 - Der Oracle-Discoverer-Katalog (`EUL4_*`) enthält nur die aus den FKs generierten Joins –

@@ -5,6 +5,7 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 | Datei | Zweck | Art |
 |---|---|---|
 | `t056ad_excel_abgleich_kunden.sql` | Kundenstamm (ILN, KULI, VERB, LNR) aus Excel-Liste aktualisieren | DML |
+| `t042wkom_invoic_excel_abgleich.sql` | Kundenstamm (Name2–4, KULI, Rechnungsmail `Invoic`, ZUGFeRD, LNR) aus Excel-Liste pflegen, KommKz `Lager`, KBS | DML |
 | `kbs_bestandsdatei_lager72.sql` | Bestandsdatei Lager 72 (KBS) | SELECT |
 | `kbs_kundenliste_vertriebsmerkmale.sql` | Kunden eines Vertreters mit Vertriebsmerkmalen (T337INFP), KBS | SELECT |
 | `kbs_kundenliste_kontaktdaten.sql` | Kundenliste mit Anschrift, Kontaktdaten, Branche, Vertretern, letztem Kontakt, KBS | SELECT |
