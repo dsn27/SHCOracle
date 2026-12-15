@@ -220,6 +220,10 @@ je Mandant ein Schema.
   `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
   setzt. Stand 2026-12-15: Entwurf fertig, noch **nicht** eingetragen/getestet; offen: Auftragsarten, Wandeln.
   Code, Einbau, Testfälle: `shc-aenderungen/KBS_UserExit_Fakturiersperre_Branche.md`.
+- **Freigabesperre** (AB001, Block „Änderungspositionen“): `T081AUK.ANTX` (`J` = Lieferungen dürfen nicht
+  freigegeben werden), Grund = `T081AUK.FRA5` (Textschlüssel); Vorbelegung aus der Auftragsart
+  (`T012AART.PA64` in `S`/`J`, `LoadAuftragDefaults` Z. 3138). Aus Kommentar/Quelltext, mit Daten noch ungeprüft.
+  KBS möchte sie seit 2026-12-15 zusätzlich zur Fakturiersperre gesetzt haben.
 - **Maskenfelder ↔ Spalten:** Die Feldhilfe (F1) nennt Programm und Feld als `<Tabelle>_<Spalte>`, z.B.
   SHC056K „Branche“ = `T056ADK_KDSTAT`, AB001K „Fakturiersperre“ = `T081AUK_KZPORTO` → schnellster Weg von der
   Maske zur Spalte.

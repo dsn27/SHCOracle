@@ -1,4 +1,4 @@
-# User-Exit KBS: Fakturiersperre für Kunden bestimmter Branchen
+# User-Exit KBS: Fakturier- und Freigabesperre für Kunden bestimmter Branchen
 
 Stand: 2026-12-15 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
 Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
@@ -12,6 +12,10 @@ Gehört der Kunde einer der Branchen **22, 23, 43, 59, 64, 69** an (Kundenstamm 
 `T056AD.KDSTAT`), soll im Auftragskopf (AB001) das Feld „Fakturiersperre“ (`T081AUK.KZPORTO`) grundsätzlich
 mit **1** vorbelegt sein. Hintergrund: Vor der Rechnung müssen z. B. Lieferavise angefügt werden; erst wenn der
 Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
+
+**Nachtrag (Mail M. Schmitt, 15.12.2026):** Zusätzlich soll die **Freigabesperre** im Auftragskopf gesetzt werden
+(Feld „Freigabesperre“ im Block „Änderungspositionen“, daneben „Grund“). Die Mail beantwortet die offenen Fragen
+(Auftragsarten) nicht und enthält keine Freigabe der Aufwandsschätzung.
 
 ## Analyse
 
@@ -28,6 +32,17 @@ Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
 - Daten (15.12.2026): 287 Kunden in den sechs Branchen, alle `FAKTSP = 0`; `KDSTAT` ohne Leerzeichen/Vornullen.
   Die Sperre `1` wird heute schon von Hand gesetzt (55 Aufträge in 12 Monaten). Wert `2` (Anfuhrkosten-Automatik,
   Z. 16919) kommt nicht vor.
+
+### Freigabesperre (Nachtrag 15.12.2026) – aus Spaltenkommentar und Quelltext, noch nicht mit Daten geprüft
+
+- Feld „Freigabesperre“ = `T081AUK.ANTX` (`J` = Lieferungen des Auftrags dürfen nicht freigegeben werden, solange
+  die Sperre aktiv ist); „Grund“ = `T081AUK.FRA5` (Textschlüssel).
+- Standard-Vorbelegung aus der Auftragsart: `T012AART.PA64` in (`S`, `J`) → `row_t081auk.antx := 'J'`
+  (`LoadAuftragDefaults`, Z. 3138) – ebenfalls **vor** dem Exit, derselbe Exit kann das Feld also setzen.
+- Wirkung im Ablauf: Die Freigabesperre greift **vor** Status 4 (Freigabe zur Fakturierung), die Fakturiersperre
+  danach. Mit beiden Sperren muss der Mitarbeiter zwei Kennzeichen aufheben.
+- Offen: Wo wird `ANTX` geprüft/zurückgesetzt, gibt es ein Gegenstück im Lieferscheinkopf, welche Werte kommen
+  in den Daten vor, soll ein Grund (`FRA5`) mitgesetzt werden?
 
 ### Alternative ohne Programmierung
 
@@ -70,6 +85,19 @@ Begin
 End;
 ```
 
+Mit Freigabesperre (Nachtrag 15.12.2026, **Entwurf – Feld `ANTX` noch nicht im Quelltext nachverfolgt**) lautet
+der neue Block:
+
+```sql
+  if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '23', '43', '59', '64', '69') then
+    if nvl(shc_ab001.row_t081auk.kzporto, 0) = 0 then
+      shc_ab001.row_t081auk.kzporto  := 1;
+      shc_ab001.row_t082auli.kzporto := 1;
+    end if;
+    shc_ab001.row_t081auk.antx := 'J';
+  end if;
+```
+
 Varianten:
 - **Testphase** (nur ein Sachbearbeiter): Bedingung um `and shc_current_sac = '<SAC>'` ergänzen.
 - **Nur bestimmte Auftragsarten:** Bedingung um `and shc_ab001.row_t081auk.aart in ('LE', …)` ergänzen.
@@ -98,6 +126,7 @@ Rückbau: alten Code aus der Sicherung bzw. von oben wieder eintragen.
 | 7 | Neuer Auftrag `RR` | Versandart/Tour/Versandanschrift weiterhin leer (alter Block) |
 | 8 | Auftrag mit Sperre 1 bis Status 4 führen | geht nicht in die Fakturierung; nach Aufheben normal |
 | 9 | Importierter Auftrag (EDI/Webshop), Kunde Branche 43 | Fakturiersperre = 1 |
+| 10 | Wie 1/2/4/8 für die Freigabesperre | Freigabesperre gesetzt bei Branche 43, sonst leer; Freigabe erst nach Aufheben möglich; bleibt nach Aufheben leer |
 
 Kontrolle nach dem Test (ungeprüft; Join Kopf ↔ Lieferscheinkopf über `MANR, AINR`):
 
