@@ -211,6 +211,14 @@ je Mandant ein Schema.
 - Meldungslogik bei `VALIDATE_KOPF` (Zeile 5195 ff.): gefülltes `gvDynContent` → Fehler 1018 mit `gvDynErrMsg`
   (max. 300 Zeichen); `'TRUE'` = Abbruch, anderer Wert = nur Hinweis (umgekehrt zu `SHC690VVG.PRUEF_FERTIG`).
 - Beim Wandeln eines Belegs wird `LoadAuftragDefaults` laut Kommentar (23272) **nicht** aufgerufen.
+- **Daten KBS (MANR 46, geprüft 2026-12-15):** `T056AD.KDSTAT` steht ohne Leerzeichen/Vornullen (`'43'`).
+  Branchen 22/23/43/59/64/69 = 287 Kunden (29/5/104/63/19/67), alle mit `FAKTSP = 0`. `T081AUK.KZPORTO` der
+  letzten 12 Monate: fast nur 0; `1` bei 55 Aufträgen (`LE` 36, `LV` 16, `LG` 3 – wird also schon von Hand
+  gesetzt); `4` bei 5 Aufträgen (Bedeutung unbekannt, nicht im Spaltenkommentar); `2` kommt nicht vor
+  (Anfuhrkosten-Automatik also nicht aktiv).
+- **Anfrage KBS 2026-12-11** (Fakturiersperre je Branche): Lösung = Zusatzblock im Exit
+  `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
+  setzt. Stand 2026-12-15: Entwurf fertig, noch **nicht** eingetragen/getestet; offen: Auftragsarten, Wandeln.
 
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
 Nur abgeleitetes, neutrales Wissen – Originale werden nicht im Repo gespeichert.
