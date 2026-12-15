@@ -202,7 +202,14 @@ je Mandant ein Schema.
 - **Fakturiersperre:** `LoadAuftragDefaults` belegt `row_t081auk.kzporto := row_t056ad.faktsp` (3144) und kopiert
   den Wert nach `row_t082auli.kzporto` (3146) – **vor** dem Exit-Aufruf. Wer `KZPORTO` im Exit setzt, muss
   deshalb Kopf (`T081AUK`) **und** Lieferscheinkopf (`T082AULI`) setzen. Weitere Stellen, die `KZPORTO` setzen:
-  `SaveKopf` (5229: `:= 1`), 16919 (`:= 2`), Belegimport über `row670` (24649: aus `zahl2`) – Bedingungen offen.
+  `SaveKopf` (5229: `:= 1` nur bei **Vorkasse**-Vertrag, Auftragsart ≠ Anzahlungsart, Lieferschein-Status ≤ 4);
+  16919: `:= 2` plus `PORTO`, wenn `SHC_Anfuhr.Anfuhrkosten_Springer` > 0 liefert (Status ≤ 2, Lauf 1) – würde eine
+  `1` überschreiben; Übernahme aus Gutschriftsgrund (`T065SCH` `SART = 'GGRUND'`, `ZAHL2`, Zeile 24649) ist auskommentiert.
+- `LoadAuftragDefaults` läuft bei der **Neuanlage** (in `InitAuftrag`, Zeile 4702, auch beim Belegimport über
+  `row670`) und beim **Kundenwechsel** im Auftrag (Zeile 31314) – nicht beim Laden/Speichern bestehender Aufträge.
+  Der Rückgabewert des Exits `LOADAUFTRAGDEFAULTS` wird nicht ausgewertet (keine Meldung/kein Abbruch möglich).
+- Meldungslogik bei `VALIDATE_KOPF` (Zeile 5195 ff.): gefülltes `gvDynContent` → Fehler 1018 mit `gvDynErrMsg`
+  (max. 300 Zeichen); `'TRUE'` = Abbruch, anderer Wert = nur Hinweis (umgekehrt zu `SHC690VVG.PRUEF_FERTIG`).
 - Beim Wandeln eines Belegs wird `LoadAuftragDefaults` laut Kommentar (23272) **nicht** aufgerufen.
 
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
