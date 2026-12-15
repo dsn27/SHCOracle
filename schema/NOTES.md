@@ -176,6 +176,23 @@ je Mandant ein Schema.
 - **Dictionary-Abfragen:** `ALL_TAB_COLUMNS.DATA_DEFAULT` und `ALL_TRIGGERS.TRIGGER_BODY` sind `LONG`
   → nicht in `UNION ALL` verwenden (ORA-01790); Trigger-Quelltext über `ALL_SOURCE`.
 
+## User-Exits (Programm SHC471U, Tabelle `T471UEXIT`) – SHC/KBS, Inhalt gesichtet 2026-12-15
+- Eine Zeile je Exit (`USER_EXIT` = PK, **ohne `MANR`** → gilt für das ganze Schema), `DSQL` = anonymer
+  PL/SQL-Block (mit oder ohne `Declare/Begin/End`), `TEXT` = nur Bemerkung (wird nicht ausgeführt),
+  `SAC`/`DATUM` = letzter Bearbeiter. Leeres `DSQL` = Exit ohne Wirkung.
+- Der Code greift direkt auf die **Package-Variablen** des Programms zu, z.B. Auftragserfassung:
+  `shc_ab001.row_t081auk.<spalte>` (Kopf), `shc_ab001.row_t082auli`, `shc_ab001.row_t086aup`,
+  `shc_ab001.row_t381zusa`; Einkauf: `shc_ek001.row_t141bek`. Zuweisung ändert den Wert, der gespeichert wird.
+- Neuer Auftrag erkennbar an `nvl(shc_ab001.row_t081auk.ainr, 0) = 0` (so in `SHC_AB001.INITAUFTRAG` verwendet).
+- Rückmeldung an das Programm: `SHC_UTIL.gvDynErrMsg := '<Text>'` plus `SHC_UTIL.gvDynContent := 'FALSE'`
+  (Abbruch) bzw. `'TRUE'` (nur Hinweis). Weitere Helfer: `shc_current_sac`, `shc_session.get_betr`,
+  `shc_util.get_parameter('<NAME>')`, Protokoll `shc_protokoll('UEX_PROT', '<Exit>', '<Text>', shc_session.get_betr, 0)`.
+- Bei KBS belegte Exits (11 Zeilen): `SHC_AB001.INITAUFTRAG`, `.LOADAUFTRAGDEFAULTS` (löscht bei `AART = 'RR'`
+  Versandart/Tour → läuft offenbar nach dem Laden der Kundenvorgaben), `.SAVEKOPF`, `.VALIDATE_KOPF`,
+  `AB003.PRINT_AB` (Pentagast-XML), `SHC_EK001.SAVEKOPF`, `SHC_REPORT_DB.BUILD_10G_URL`, `SHC401EM.SET_VARIANTE`,
+  `SHC690VVG.PRUEF_FERTIG`; leer: `AB003.ABSCHLUSS_AUFTRAG`, `SHC_AB001.SAVE_VALIDATE` (Code steht nur in `TEXT`).
+- Zeitpunkt/Reihenfolge der Aufrufe noch **nicht** im Quelltext (`ALL_SOURCE`, Package `SHC_AB001`) geprüft.
+
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
 Nur abgeleitetes, neutrales Wissen – Originale werden nicht im Repo gespeichert.
 Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
