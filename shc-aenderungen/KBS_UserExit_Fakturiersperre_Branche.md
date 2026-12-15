@@ -41,8 +41,15 @@ Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
   (`LoadAuftragDefaults`, Z. 3138) – ebenfalls **vor** dem Exit, derselbe Exit kann das Feld also setzen.
 - Wirkung im Ablauf: Die Freigabesperre greift **vor** Status 4 (Freigabe zur Fakturierung), die Fakturiersperre
   danach. Mit beiden Sperren muss der Mitarbeiter zwei Kennzeichen aufheben.
-- Offen: Wo wird `ANTX` geprüft/zurückgesetzt, gibt es ein Gegenstück im Lieferscheinkopf, welche Werte kommen
-  in den Daten vor, soll ein Grund (`FRA5`) mitgesetzt werden?
+- Quelltextsuche nach `ANTX` über alle Packages (15.12.2026): In `SHC_AB001` wird das Feld nur gesetzt
+  (Z. 3139 Vorbelegung, Z. 23457 beim Wandeln `:= 'J'`), nie zurückgesetzt; `SaveKopf` schreibt es nur nach
+  `T081AUK` (kein Gegenstück im Lieferscheinkopf gefunden). Die Maske ändert es über
+  `SHC_AB001_I.Set_T081AUK_ANTX` (mit Änderungsprüfung `CheckAenderungen`). `SHC_AB001A` Z. 17086 kopiert es aus
+  einem anderen Auftragskopf. Die Schnittstelle `SHC_ASSTEC` setzt/löscht es per `UPDATE` (nur relevant, falls
+  KBS sie nutzt).
+- Geprüft wird die Sperre in `SHC_PRUEFUNGEN` als Prüfnummer 2020/2030 (Kommentar Z. 1147) – Code noch offen.
+- Offen: Bedingung der Prüfung 2020/2030, welche Werte kommen in den Daten vor, soll ein Grund (`FRA5`)
+  mitgesetzt werden?
 
 ### Alternative ohne Programmierung
 
