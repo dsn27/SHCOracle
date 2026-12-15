@@ -191,7 +191,19 @@ je Mandant ein Schema.
   Versandart/Tour → läuft offenbar nach dem Laden der Kundenvorgaben), `.SAVEKOPF`, `.VALIDATE_KOPF`,
   `AB003.PRINT_AB` (Pentagast-XML), `SHC_EK001.SAVEKOPF`, `SHC_REPORT_DB.BUILD_10G_URL`, `SHC401EM.SET_VARIANTE`,
   `SHC690VVG.PRUEF_FERTIG`; leer: `AB003.ABSCHLUSS_AUFTRAG`, `SHC_AB001.SAVE_VALIDATE` (Code steht nur in `TEXT`).
-- Zeitpunkt/Reihenfolge der Aufrufe noch **nicht** im Quelltext (`ALL_SOURCE`, Package `SHC_AB001`) geprüft.
+- **Quelltext lesbar** (nicht `wrapped`): `ALL_SOURCE`, Package `SHC_AB001` (Body ~38.000 Zeilen). Stichprobe über
+  266 Trefferzeilen 2026-12-15: `SHC`, `HS`, `SLDV`, `BS` zeilengleich; `COCO` = älterer Stand.
+  Aufruf im Code: `SHC_UTIL.Call_UserExit('<Name>')`.
+- Aufrufstellen in `SHC_AB001` (Zeilennummern Body, Stand 2026-12-15): `LOADAUFTRAGDEFAULTS` am Ende von
+  `LoadAuftragDefaults` (3257), `INITAUFTRAG` am Ende von `InitAuftrag` (4852), `VALIDATE_KOPF` (5195) und
+  `SAVEKOPF` (5287, 5436) in `SaveKopf`. `SaveKopf` läuft sehr oft (auch aus Druck/Storno/Positionsteil).
+- Der Kundensatz liegt als öffentliche Package-Variable `shc_ab001.row_t056ad` vor (Spec Zeile 86) → im Exit
+  kein eigener `SELECT` auf `T056AD` nötig.
+- **Fakturiersperre:** `LoadAuftragDefaults` belegt `row_t081auk.kzporto := row_t056ad.faktsp` (3144) und kopiert
+  den Wert nach `row_t082auli.kzporto` (3146) – **vor** dem Exit-Aufruf. Wer `KZPORTO` im Exit setzt, muss
+  deshalb Kopf (`T081AUK`) **und** Lieferscheinkopf (`T082AULI`) setzen. Weitere Stellen, die `KZPORTO` setzen:
+  `SaveKopf` (5229: `:= 1`), 16919 (`:= 2`), Belegimport über `row670` (24649: aus `zahl2`) – Bedingungen offen.
+- Beim Wandeln eines Belegs wird `LoadAuftragDefaults` laut Kommentar (23272) **nicht** aufgerufen.
 
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
 Nur abgeleitetes, neutrales Wissen – Originale werden nicht im Repo gespeichert.
