@@ -188,7 +188,7 @@ je Mandant ein Schema.
   (Abbruch) bzw. `'TRUE'` (nur Hinweis). Weitere Helfer: `shc_current_sac`, `shc_session.get_betr`,
   `shc_util.get_parameter('<NAME>')`, Protokoll `shc_protokoll('UEX_PROT', '<Exit>', '<Text>', shc_session.get_betr, 0)`.
 - Bei KBS belegte Exits (11 Zeilen): `SHC_AB001.INITAUFTRAG`, `.LOADAUFTRAGDEFAULTS` (löscht bei `AART = 'RR'`
-  Versandart/Tour → läuft offenbar nach dem Laden der Kundenvorgaben), `.SAVEKOPF`, `.VALIDATE_KOPF`,
+  Versandart/Tour; läuft nach dem Laden der Kundenvorgaben, siehe unten), `.SAVEKOPF`, `.VALIDATE_KOPF`,
   `AB003.PRINT_AB` (Pentagast-XML), `SHC_EK001.SAVEKOPF`, `SHC_REPORT_DB.BUILD_10G_URL`, `SHC401EM.SET_VARIANTE`,
   `SHC690VVG.PRUEF_FERTIG`; leer: `AB003.ABSCHLUSS_AUFTRAG`, `SHC_AB001.SAVE_VALIDATE` (Code steht nur in `TEXT`).
 - **Quelltext lesbar** (nicht `wrapped`): `ALL_SOURCE`, Package `SHC_AB001` (Body ~38.000 Zeilen). Stichprobe über
@@ -219,6 +219,17 @@ je Mandant ein Schema.
 - **Anfrage KBS 2026-12-11** (Fakturiersperre je Branche): Lösung = Zusatzblock im Exit
   `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
   setzt. Stand 2026-12-15: Entwurf fertig, noch **nicht** eingetragen/getestet; offen: Auftragsarten, Wandeln.
+  Code, Einbau, Testfälle: `shc-aenderungen/KBS_UserExit_Fakturiersperre_Branche.md`.
+- **Maskenfelder ↔ Spalten:** Die Feldhilfe (F1) nennt Programm und Feld als `<Tabelle>_<Spalte>`, z.B.
+  SHC056K „Branche“ = `T056ADK_KDSTAT`, AB001K „Fakturiersperre“ = `T081AUK_KZPORTO` → schnellster Weg von der
+  Maske zur Spalte.
+- SHC471U bietet in der Auswahl mehr Exits an, als Zeilen in `T471UEXIT` stehen (z.B. `AB001K.PRUEFUNG_FREIGABE`
+  „Steuerung Freigabe aus dem Auftragskopf“, `AB001K.VALIDIERE_FREIGABE`, `AB001K.VALIDIERE_WERTE`,
+  `AB001POS.FREI_INFO`, `AB001POS.MODI_MENGEN`); eine Zeile entsteht erst mit dem Speichern. Wo der Katalog
+  der möglichen Exits liegt, ist ungeprüft.
+- **Vorgehen bei einer Exit-Anfrage** (bewährt 2026-12-15): `queries/userexit_analyse.sql` – vorhandene Exits
+  lesen → Aufrufstelle und Zielfeld in `ALL_SOURCE` suchen → Umfeld lesen (wann läuft der Exit, wer setzt das
+  Feld sonst noch) → Datenprüfung → Code + Testvariante je Sachbearbeiter (`shc_current_sac`).
 
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
 Nur abgeleitetes, neutrales Wissen – Originale werden nicht im Repo gespeichert.

@@ -80,6 +80,9 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
 - Excel-Pflegelisten der KBS: Kopfzeile 1/2 = Tabelle/Spalte (`T056ADK` = `T056AD` mit `SART='K'`);
   Abläufe in `queries/t056ad_excel_abgleich_kunden.sql` und `queries/t042wkom_invoic_excel_abgleich.sql`,
   Stolperfallen beim Excel-Import in `NOTES.md`.
+- **User-Exits** (Programm SHC471U): Tabelle `T471UEXIT` (PL/SQL je Exit, ohne `MANR`), Code greift auf
+  Package-Variablen wie `shc_ab001.row_t081auk` zu; der Package-Quelltext ist über `ALL_SOURCE` lesbar.
+  Vorgehen in `queries/userexit_analyse.sql`, Details in `NOTES.md`, Abschnitt „User-Exits“.
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine
   Originale/Kundendaten ins Repo.
 - Der Oracle-Discoverer-Katalog (`EUL4_*`) enthält nur die aus den FKs generierten Joins –
@@ -93,3 +96,5 @@ Unterschiede zwischen Mandanten) in `schema/NOTES.md` ergänzen. Bewährte Abfra
 
 ## Weitere Dateien
 - `sql/` – SQL*Plus-Skripte für den Schema-Export (für PL/SQL Developer nicht nötig).
+- `shc-aenderungen/` – ausgearbeitete Änderungsvorschläge (Code, Einbau, Test) je Kundenanfrage,
+  z.B. Package-Änderung für SHC oder User-Exit; im Dateikopf steht der Status (Entwurf/eingebaut).

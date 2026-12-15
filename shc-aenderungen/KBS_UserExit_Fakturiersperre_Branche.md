@@ -1,0 +1,127 @@
+# User-Exit KBS: Fakturiersperre für Kunden bestimmter Branchen
+
+Stand: 2026-12-15 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
+Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
+
+**Status: Entwurf – nicht eingetragen, nicht getestet.** Antwort an den Kunden mit Aufwandsschätzung
+(3 Std. × 112,50 EUR = 337,50 EUR) entworfen; Freigabe und Antwort auf die Fragen unten stehen aus.
+
+## Anforderung (Mail M. Schmitt, 11.12.2026)
+
+Gehört der Kunde einer der Branchen **22, 23, 43, 59, 64, 69** an (Kundenstamm SHC056K, Feld „Branche“ =
+`T056AD.KDSTAT`), soll im Auftragskopf (AB001) das Feld „Fakturiersperre“ (`T081AUK.KZPORTO`) grundsätzlich
+mit **1** vorbelegt sein. Hintergrund: Vor der Rechnung müssen z. B. Lieferavise angefügt werden; erst wenn der
+Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
+
+## Analyse
+
+- Die Fakturiersperre wird im Standard aus dem Kundenstamm vorbelegt: `LoadAuftragDefaults` setzt
+  `row_t081auk.kzporto := row_t056ad.faktsp` (Z. 3144) und kopiert den Wert in den Lieferscheinkopf
+  (`row_t082auli.kzporto`, Z. 3146).
+- Danach ruft dieselbe Prozedur den Exit `SHC_AB001.LOADAUFTRAGDEFAULTS` auf (Z. 3257). Der Exit kann den Wert
+  also überschreiben, muss aber **Kopf und Lieferscheinkopf** setzen.
+- `LoadAuftragDefaults` läuft nur bei der **Neuanlage** (auch Belegimport) und beim **Kundenwechsel** im Auftrag.
+  Hebt der Mitarbeiter die Sperre auf, kommt sie beim Speichern nicht zurück. (Die Exits `VALIDATE_KOPF` und
+  `SAVEKOPF` laufen dagegen bei jedem Speichern und sind deshalb ungeeignet.)
+- Der Kundensatz steht im Exit als `shc_ab001.row_t056ad` bereit, die Auftragsart (`row_t081auk.aart`) ist zu
+  diesem Zeitpunkt schon gesetzt (Z. 4690).
+- Daten (15.12.2026): 287 Kunden in den sechs Branchen, alle `FAKTSP = 0`; `KDSTAT` ohne Leerzeichen/Vornullen.
+  Die Sperre `1` wird heute schon von Hand gesetzt (55 Aufträge in 12 Monaten). Wert `2` (Anfuhrkosten-Automatik,
+  Z. 16919) kommt nicht vor.
+
+### Alternative ohne Programmierung
+
+`T056AD.FAKTSP = 1` bei allen Kunden der Branchen pflegen (einmaliges Update + jeder neue Kunde von Hand).
+Verworfen, weil neue Kunden und Branchenwechsel nicht automatisch erfasst würden.
+
+## Code
+
+Exit `SHC_AB001.LOADAUFTRAGDEFAULTS` – bisheriger Inhalt (Stand 15.09.2008, SAC `SHC$`):
+
+```sql
+Declare
+  Begin 
+ if shc_ab001.row_t081auk.aart = 'RR' then
+  shc_ab001.row_t081auk.vart := null;
+  shc_ab001.row_t081auk.tour := null;
+  shc_ab001.row_t081auk.vang := null;
+ end if;
+End;
+```
+
+Neuer Inhalt (bestehender `RR`-Block unverändert, zweiter Block neu):
+
+```sql
+Declare
+Begin
+  if shc_ab001.row_t081auk.aart = 'RR' then
+    shc_ab001.row_t081auk.vart := null;
+    shc_ab001.row_t081auk.tour := null;
+    shc_ab001.row_t081auk.vang := null;
+  end if;
+
+  -- <Kürzel> <Datum>: Fakturiersperre fuer Kunden der Branchen 22, 23, 43, 59, 64, 69 (Anfrage KBS 11.12.2026)
+  -- Nur wenn noch keine Sperre/Porto-Regel aus dem Kundenstamm (T056AD.FAKTSP) vorbelegt ist.
+  if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '23', '43', '59', '64', '69')
+     and nvl(shc_ab001.row_t081auk.kzporto, 0) = 0 then
+    shc_ab001.row_t081auk.kzporto  := 1;
+    shc_ab001.row_t082auli.kzporto := 1;
+  end if;
+End;
+```
+
+Varianten:
+- **Testphase** (nur ein Sachbearbeiter): Bedingung um `and shc_current_sac = '<SAC>'` ergänzen.
+- **Nur bestimmte Auftragsarten:** Bedingung um `and shc_ab001.row_t081auk.aart in ('LE', …)` ergänzen.
+  Vorsicht: Gewandelte Belege laufen nicht durch den Exit (siehe offene Punkte) – wer z. B. Angebote ausnimmt,
+  bekommt beim Wandeln in einen Auftrag keine Sperre.
+
+## Einbau
+
+1. Sicherung: `create table t471uexit_bak_<JJJJMMTT> as select * from t471uexit;`
+2. SHC471U → Exit `SHC_AB001.LOADAUFTRAGDEFAULTS` → Code ersetzen → „SQL prüfen“ → speichern
+   (die Maske setzt `SAC`/`DATUM`; kein direktes `UPDATE` auf `T471UEXIT`).
+3. Auftragserfassung neu starten (ob der Exit-Code je Sitzung zwischengespeichert wird, ist ungeprüft).
+
+Rückbau: alten Code aus der Sicherung bzw. von oben wieder eintragen.
+
+## Test
+
+| Nr. | Fall | Erwartung |
+|---|---|---|
+| 1 | Neuer Auftrag `LE`, Kunde Branche 43 (z. B. 29677), ohne Speichern | Fakturiersperre = 1 nach Eingabe der Kundennummer |
+| 2 | Neuer Auftrag, Kunde anderer Branche | Fakturiersperre = 0 |
+| 3 | Testphase: anderer Sachbearbeiter, Kunde Branche 43 | Fakturiersperre = 0 |
+| 4 | Auftrag speichern, Sperre aufheben, speichern, neu laden | bleibt 0 |
+| 5 | Kundenwechsel im Auftrag (gesperrte ↔ andere Branche) | Sperre folgt dem neuen Kunden |
+| 6 | Beleg wandeln (z. B. Angebot → Auftrag) | **offen** – zeigt, ob die Sperre vom Ursprungsbeleg mitkommt |
+| 7 | Neuer Auftrag `RR` | Versandart/Tour/Versandanschrift weiterhin leer (alter Block) |
+| 8 | Auftrag mit Sperre 1 bis Status 4 führen | geht nicht in die Fakturierung; nach Aufheben normal |
+| 9 | Importierter Auftrag (EDI/Webshop), Kunde Branche 43 | Fakturiersperre = 1 |
+
+Kontrolle nach dem Test (ungeprüft; Join Kopf ↔ Lieferscheinkopf über `MANR, AINR`):
+
+```sql
+select k.ainr, k.adat, k.aart, k.stat, k.kdnr, a.kdstat,
+       k.kzporto as sperre_kopf, l.lauf, l.stat as stat_li, l.kzporto as sperre_li
+  from t081auk k
+  join t056ad a
+    on a.manr = k.manr and a.sart = 'K' and a.adrn = k.kdnr
+  left join t082auli l
+    on l.manr = k.manr and l.ainr = k.ainr
+ where k.manr = 46
+   and k.adat >= trunc(sysdate)
+   and a.kdstat in ('22', '23', '43', '59', '64', '69')
+ order by k.ainr, l.lauf;
+```
+
+## Offene Punkte
+
+- Kunde: Gilt die Sperre für **alle Auftragsarten** oder nur bestimmte (z. B. `LE`)? Gutschriften (`G*`),
+  Reparaturen (`RR`), Angebote?
+- Wandeln: `LoadAuftragDefaults` wird dabei nicht aufgerufen (Kommentar Z. 23272) → Testfall 6.
+- Bedeutung von `KZPORTO = 4` (5 Aufträge in 12 Monaten) unbekannt; für den Exit ohne Belang.
+- Sachbearbeiter-Kürzel für die Testphase (vermutlich `MM`) bestätigen.
+- Die Maske SHC471U bietet weitere Exits an, die bei KBS nicht belegt sind, u. a. `AB001K.PRUEFUNG_FREIGABE`
+  („Steuerung Freigabe aus dem Auftragskopf, keine Freigabe → DynContent = FALSE“). Damit ließe sich die
+  Freigabe an eine Bedingung knüpfen, falls die einfache Sperre nicht reicht.
