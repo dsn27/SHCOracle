@@ -3,8 +3,9 @@
 Stand: 2026-12-15 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
 Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
 
-**Status: Entwurf – nicht eingetragen, nicht getestet.** Antwort an den Kunden mit Aufwandsschätzung
-(3 Std. × 112,50 EUR = 337,50 EUR) entworfen; Freigabe und Antwort auf die Fragen unten stehen aus.
+**Status: Entwurf – nicht eingetragen, nicht getestet.** Analyse für beide Sperren abgeschlossen (15.12.2026).
+Aufwand 3 Std. × 112,50 EUR = 337,50 EUR gilt als genehmigt, solange Herr Schmitt nichts anderes sagt.
+**Wartet auf:** Testtermin vom Kunden; Antwort zu den Auftragsarten.
 
 ## Anforderung (Mail M. Schmitt, 11.12.2026)
 

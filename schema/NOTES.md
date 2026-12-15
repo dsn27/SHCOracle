@@ -218,7 +218,8 @@ je Mandant ein Schema.
   (Anfuhrkosten-Automatik also nicht aktiv).
 - **Anfrage KBS 2026-12-11** (Fakturiersperre je Branche): Lösung = Zusatzblock im Exit
   `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
-  setzt. Stand 2026-12-15: Entwurf fertig, noch **nicht** eingetragen/getestet; offen: Auftragsarten, Wandeln.
+  setzt. Stand 2026-12-15: Entwurf fertig (inkl. Freigabesperre), noch **nicht** eingetragen/getestet; Aufwand 3 Std.
+  gilt als genehmigt; wartet auf Testtermin vom Kunden; offen: Auftragsarten, Wandeln.
   Code, Einbau, Testfälle: `shc-aenderungen/KBS_UserExit_Fakturiersperre_Branche.md`.
 - **Freigabesperre** (AB001, Block „Änderungspositionen“): `T081AUK.ANTX` (`J` = Lieferungen dürfen nicht
   freigegeben werden), Grund = `T081AUK.FRA5` (Textschlüssel); Vorbelegung aus der Auftragsart
