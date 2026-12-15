@@ -223,7 +223,8 @@ je Mandant ein Schema.
 - **Freigabesperre** (AB001, Block „Änderungspositionen“): `T081AUK.ANTX` (`J` = Lieferungen dürfen nicht
   freigegeben werden), Grund = `T081AUK.FRA5` (Textschlüssel); Vorbelegung aus der Auftragsart
   (`T012AART.PA64` in `S`/`J`, `LoadAuftragDefaults` Z. 3138). Aus Kommentar/Quelltext, mit Daten noch ungeprüft.
-  Geprüft wird sie in `SHC_PRUEFUNGEN` (Prüfnummern 2020/2030); gesetzt außerdem beim Wandeln (`SHC_AB001` Z. 23457)
+  Geprüft wird sie in `SHC_PRUEFUNGEN` (`PruefFreigabesperre`, Prüfmodi 94/98; `FehlerAus` macht daraus je
+  Einstellung Fehler 2000–2999 oder Hinweis 3000–3999); gesetzt außerdem beim Wandeln (`SHC_AB001` Z. 23457)
   und von der Schnittstelle `SHC_ASSTEC`. Feldzugriffe der Maske laufen über `SHC_AB001_I.Set_/Get_t081auk_<spalte>`.
   KBS möchte sie seit 2026-12-15 zusätzlich zur Fakturiersperre gesetzt haben.
 - **Maskenfelder ↔ Spalten:** Die Feldhilfe (F1) nennt Programm und Feld als `<Tabelle>_<Spalte>`, z.B.

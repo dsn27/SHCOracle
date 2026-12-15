@@ -47,9 +47,13 @@ Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
   `SHC_AB001_I.Set_T081AUK_ANTX` (mit Änderungsprüfung `CheckAenderungen`). `SHC_AB001A` Z. 17086 kopiert es aus
   einem anderen Auftragskopf. Die Schnittstelle `SHC_ASSTEC` setzt/löscht es per `UPDATE` (nur relevant, falls
   KBS sie nutzt).
-- Geprüft wird die Sperre in `SHC_PRUEFUNGEN` als Prüfnummer 2020/2030 (Kommentar Z. 1147) – Code noch offen.
-- Offen: Bedingung der Prüfung 2020/2030, welche Werte kommen in den Daten vor, soll ein Grund (`FRA5`)
-  mitgesetzt werden?
+- Geprüft wird die Sperre in `SHC_PRUEFUNGEN` (Z. 1148 ff.): `PruefFreigabesperre()` läuft in den Prüfmodi 94
+  und 98; das Ergebnis geht durch `FehlerAus`, das je Einstellung einen **Fehler** (2000–2999, blockiert) oder
+  nur einen **Hinweis** (3000–3999) daraus macht. Ob die Sperre bei KBS wirklich blockiert, zeigt erst der Test.
+- Beim Wandeln (Z. 23456) setzt der Standard `ANTX = 'J'` nur, wenn die neue Auftragsart `PA64` in (`S`, `J`) hat.
+  `SHC_AB001A` Z. 17086/17087 übernimmt `ANTX`, `KZPORTO` und `PORTO` aus einem Ursprungs-Auftragskopf – vermutlich
+  der Weg, auf dem beide Sperren beim Kopieren/Wandeln mitgehen (Testfall 6).
+- Offen: welche Werte kommen in den Daten vor, soll ein Grund (`FRA5`) mitgesetzt werden?
 
 ### Alternative ohne Programmierung
 
@@ -133,7 +137,7 @@ Rückbau: alten Code aus der Sicherung bzw. von oben wieder eintragen.
 | 7 | Neuer Auftrag `RR` | Versandart/Tour/Versandanschrift weiterhin leer (alter Block) |
 | 8 | Auftrag mit Sperre 1 bis Status 4 führen | geht nicht in die Fakturierung; nach Aufheben normal |
 | 9 | Importierter Auftrag (EDI/Webshop), Kunde Branche 43 | Fakturiersperre = 1 |
-| 10 | Wie 1/2/4/8 für die Freigabesperre | Freigabesperre gesetzt bei Branche 43, sonst leer; Freigabe erst nach Aufheben möglich; bleibt nach Aufheben leer |
+| 10 | Wie 1/2/4/8 für die Freigabesperre | Freigabesperre gesetzt bei Branche 43, sonst leer; Freigabe erst nach Aufheben möglich (Fehler, nicht nur Hinweis); bleibt nach Aufheben leer |
 
 Kontrolle nach dem Test (ungeprüft; Join Kopf ↔ Lieferscheinkopf über `MANR, AINR`):
 
