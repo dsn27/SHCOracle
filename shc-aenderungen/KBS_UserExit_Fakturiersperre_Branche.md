@@ -3,9 +3,10 @@
 Stand: 2026-12-15 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
 Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
 
-**Status: Entwurf – nicht eingetragen, nicht getestet.** Analyse für beide Sperren abgeschlossen (15.12.2026).
-Aufwand 3 Std. × 112,50 EUR = 337,50 EUR gilt als genehmigt, solange Herr Schmitt nichts anderes sagt.
-**Wartet auf:** Testtermin vom Kunden; Antwort zu den Auftragsarten.
+**Status: Entwurf – Einbau und Test am 16.12.2026 gemeinsam mit dem Kunden geplant, Ergebnis noch offen.**
+Analyse für beide Sperren abgeschlossen (15.12.2026). Aufwand 3 Std. × 112,50 EUR = 337,50 EUR gilt als genehmigt,
+solange Herr Schmitt nichts anderes sagt. Einbau **ohne** Beschränkung auf einen Sachbearbeiter (Entscheidung
+M. Metzler) und für alle Auftragsarten.
 
 ## Anforderung (Mail M. Schmitt, 11.12.2026)
 
@@ -97,10 +98,18 @@ Begin
 End;
 ```
 
-Mit Freigabesperre (Nachtrag 15.12.2026, **Entwurf – Feld `ANTX` noch nicht im Quelltext nachverfolgt**) lautet
-der neue Block:
+Mit Freigabesperre (Nachtrag 15.12.2026) – **diese Fassung wird am 16.12.2026 eingebaut**:
 
 ```sql
+Declare
+Begin
+  if shc_ab001.row_t081auk.aart = 'RR' then
+    shc_ab001.row_t081auk.vart := null;
+    shc_ab001.row_t081auk.tour := null;
+    shc_ab001.row_t081auk.vang := null;
+  end if;
+
+  /* 16.12.2026: Fakturier- und Freigabesperre fuer Kunden der Branchen 22, 23, 43, 59, 64, 69 (Anfrage KBS) */
   if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '23', '43', '59', '64', '69') then
     if nvl(shc_ab001.row_t081auk.kzporto, 0) = 0 then
       shc_ab001.row_t081auk.kzporto  := 1;
@@ -108,6 +117,7 @@ der neue Block:
     end if;
     shc_ab001.row_t081auk.antx := 'J';
   end if;
+End;
 ```
 
 Varianten:
