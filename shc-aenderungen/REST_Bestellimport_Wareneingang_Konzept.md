@@ -30,8 +30,10 @@ Basis-Packages der Programme EK001/EK010 auf (`SHC_EK001`, `SHC_EK001_I`, `SHC_E
 aufrufen lassen – wir brauchen die LVS-Schnittstelle nicht. Die Standardroutine `pAnlageBestellungSHC` würde
 ohnehin nicht passen: Sie übergibt nur Artikel und Menge (kein Preis, kein Termin, keine Fremdnummer) und
 parkt die Bestellung zur Nacharbeit. **Empfehlung: Weg B2 – eigenes Package direkt auf den Basis-Packages.**
-Ein Lizenzhinweis steht weder in den Spezifikationen noch im Body von `SHC_LVS_IN`; ob die Basis-Packages aus
-eigenem Code aufgerufen werden dürfen und Updates überstehen, ist mit SHC zu klären.
+Ein Lizenzhinweis steht weder in den Spezifikationen noch im Body von `SHC_LVS_IN`.
+**Updates (M. Metzler, 16.12.2026):** Eigene Packages bleiben bei SHCWare-Updates erhalten. SHC garantiert nicht,
+dass ihre Packages unverändert bleiben – das wird in Kauf genommen. Folge: nach jedem Update prüfen, ob das
+eigene Package noch `VALID` ist, und einen Testlauf (eine Bestellung, ein Wareneingang) machen.
 
 ## 2. Ergebnis der Machbarkeitsprüfung (vorläufig)
 
@@ -194,8 +196,8 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 - **Aufruf der Standard-Packages außerhalb der Maske:** `SHC_EK001` braucht einen Sitzungskontext (Betrieb,
   Sachbearbeiter – `shc_session.get_betr`, `shc_current_sac`). Wie ein Job den setzt, ist aus `SHC027`/`SHC043`
   abzulesen. Entscheidender Prüfpunkt.
-- **Releasewechsel:** Eigener Code hängt an Package-Schnittstellen von SHC → nach jedem SHCWare-Update Testlauf.
-  Mit SHC abstimmen, ob die Routinen als Schnittstelle zugesagt werden.
+- **Releasewechsel:** Eigener Code hängt an Package-Schnittstellen von SHC, die sich ohne Zusage ändern können
+  (akzeptiert) → nach jedem SHCWare-Update Status des eigenen Packages prüfen und Testlauf.
 - **Artikel mit Sonderlogik:** Charge, Seriennummer (`GEKZ`), Kabel/Stahl (`KATR`, Längen), Pakete/Stücklisten
   (`KZSL`), Sammelartikel.
 - **Preise:** Preis aus der API (manueller Preis) oder SHCWare-Preisfindung? Wirkt auf Durchschnittspreis und

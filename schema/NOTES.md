@@ -354,6 +354,9 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     Nullmengen werden nicht gebucht.
   - Fehlerprotokoll in SHC-Code: `shc_utl_logging.pDbLog_PlsqlException`; Artikel-Betrieb: `shc_util.Get_BetArt(MANR)`.
   - **Kein Lizenzhinweis** im Body von `SHC_LVS_IN` (Suche nach `T000…`, Lizenz, Registrier, Serial ohne Treffer).
+- **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
+  erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
+  Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.
 - **Lizenz/Registrierung (aus Kommentaren, auf DB ungeprüft):** `T000MOD` = „Registrierpflichtige Module in SHCware“
   (`MODUL`, `BEZEICHNUNG`), `T000SER` = Seriennummer je `BETRIEB`/`MODUL` („ein Modul ist nur in Verbindung mit einer
   Registriernummer gültig“), `T000REG` = Registrierung je `BETRIEB`/`APPLIKATION` (Anzahl Benutzer/Betriebe/Lager,
