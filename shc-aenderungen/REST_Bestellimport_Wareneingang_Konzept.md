@@ -18,6 +18,12 @@ Stand 16.12.2026 (M. Metzler): Auslöser noch nicht definiert, Ziel ist **„so 
 die automatische Verbuchung (Stufe 2 in Abschnitt 4) das Ziel; Stufe 1 bleibt Einstieg und Rückfallweg für
 Sonderfälle. Der Aufruf der Standard-Buchungsroutine (Vorbild: `SHC_LVS_IN`) wird zum wichtigsten Prüfpunkt.
 
+**Vorgabe (M. Metzler, 16.12.2026):** Es dürfen **keine lizenzpflichtigen Module** verwendet werden. Solange nicht
+geklärt ist, ob die LVS-Schnittstelle registrierpflichtig ist (Tabellen `T000MOD`/`T000SER`, verbindlich nur von
+SHC bzw. aus dem Vertrag), ist Weg B gesperrt und **Weg B2** (eigenes Package auf `SHC_EK001`/`SHC_EK010`, den
+Packages der ohnehin genutzten Programme EK001/EK010) der Arbeitsstand. Eigener Code darf SHC-Quelltext nicht
+kopieren und keine Lizenzprüfung umgehen.
+
 ## 2. Ergebnis der Machbarkeitsprüfung (vorläufig)
 
 | Teil | Einschätzung | Begründung |

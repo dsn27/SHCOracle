@@ -324,6 +324,11 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     `WareneingangNeu` (Vorerfassung übergeben).
   - `T620LVS_POSITION` trägt u.a. `BESTELLUNGSNUMMER`, `BESTELLPOSITION`, `ARTIKELNUMMER`, `ARTIKELNUMMERLIEFERANT`,
     `EAN`, `ISTMENGE`, `LIEFERSCHEINNUMMER/-DATUM`, `LIEFERANT`, `CHARGE`, `SERIENNUMMER`, `VORGANGSNUMMER_WE`.
+- **Lizenz/Registrierung (aus Kommentaren, auf DB ungeprüft):** `T000MOD` = „Registrierpflichtige Module in SHCware“
+  (`MODUL`, `BEZEICHNUNG`), `T000SER` = Seriennummer je `BETRIEB`/`MODUL` („ein Modul ist nur in Verbindung mit einer
+  Registriernummer gültig“), `T000REG` = Registrierung je `BETRIEB`/`APPLIKATION` (Anzahl Benutzer/Betriebe/Lager,
+  `GUELTIGBIS`). `REGCODE` und `SERIAL` sind Lizenzschlüssel → nie abfragen/ins Repo. Web-Apps: `AP000LIZENZ`.
+  In den Spezifikationen von `SHC_UTL_HTTP`, `SHC_LVS_IN`, `SHC_LVS_AUFGABEN` steht kein Lizenzhinweis (Body ungeprüft).
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.

@@ -54,6 +54,33 @@ select name, line, text
    and type = 'PACKAGE'
  order by name, line;
 
+-- 4a) Lizenz: Welche Module sind registrierpflichtig, welche sind je Betrieb registriert?
+--     SERIAL/REGCODE sind Lizenzschlüssel und werden bewusst nicht ausgegeben.
+select nvl(m.modul, s.modul) as modul,
+       m.bezeichnung,
+       case when m.modul is not null then 'ja' else 'nein' end as registrierpflichtig,
+       s.betrieb,
+       case when s.serial is not null then 'ja' else 'nein' end as seriennummer_vorhanden
+  from t000mod m
+  full outer join t000ser s
+    on s.modul = m.modul
+ order by 1, 4;
+
+-- 4a2) Wo prüft der Quelltext die Registrierung? (Fundstellen in den Packages, die wir nutzen wollen)
+select name, type, line, text
+  from all_source
+ where owner = user
+   and (   name like 'SHC_LVS%'
+        or name like 'SHC_EK001%'
+        or name like 'SHC_EK010%'
+        or name = 'SHC_UTL_HTTP')
+   and (   upper(text) like '%T000SER%'
+        or upper(text) like '%T000MOD%'
+        or upper(text) like '%T000REG%'
+        or upper(text) like '%LIZENZ%'
+        or upper(text) like '%REGISTRIER%')
+ order by name, type, line;
+
 -- 4b) Body von SHC_LVS_IN komplett (als CSV exportieren): wie legt pAnlageBestellungSHC die Bestellung an,
 --     wie bucht Wareneingang? (Nicht ins Repo legen – nur im Scratchpad auswerten.)
 select line, text
