@@ -15,6 +15,7 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 | `t499isel7_alten_lsql_wiederfinden.sql` | Überschriebenen Abfragetext des Datenversands (T499ISEL7.LSQL) wiederfinden | SELECT (legt Hilfstabelle `TMP_…` an) |
 | `userexit_analyse.sql` | User-Exits (SHC471U/`T471UEXIT`) lesen, Aufrufstelle im Package-Quelltext finden, Datenprüfung | SELECT |
 | `kbs_rueckstand_nicht_bestellbar_analyse.sql` | Artikel nicht auftragsbezogen bestellbar / fehlt im Bestellvorschlag („Keine weiteren Sätze zum Auflösen“): Rückstände, Lagerstamm, offene Bestellungen, KBS | SELECT |
+| `rest_bestellimport_machbarkeit.sql` | Machbarkeit REST-Bestellimport + Warenzubuchung: vorhandene Packages, HTTP-Nutzung, Bestellarten, Jobs – **Entwurf, ungeprüft** | SELECT |
 | `hs_blechchargen_abgleich_logical.sql` | Blech-Chargen mit Bestand in SHCWare ohne aktives Blech in LogiCAL, HS | SELECT |
 | `hs_blechchargen_ausbuchliste_kunde.sql` | Kundenliste der auszubuchenden Blech-Chargen, HS | SELECT |
 | `hs_blechchargen_man_ausbuchen.sql` | Von Hand eingebuchte Blech-Chargen (MAN) ausbuchen, HS | DML |

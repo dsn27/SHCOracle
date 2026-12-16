@@ -1,0 +1,169 @@
+# Konzept: Lieferantenbestellungen aus einer REST-API importieren und Ware zubuchen
+
+Stand: 2026-12-16 · Kunde/Mandant: **noch offen** · Bezug: Einkauf (EK001 Bestellung, EK010 Wareneingang)
+
+**Status: Entwurf / Machbarkeitsprüfung läuft.** Alles unter „Vorhandene Bausteine“ stammt aus den
+Oracle-Kommentaren des Schema-Exports (Schema `SHC`) und aus früheren Quelltext-Analysen – **auf der Datenbank des
+Kunden noch nicht geprüft**. Die Prüfschritte stehen in `queries/rest_bestellimport_machbarkeit.sql`.
+
+## 1. Anforderung (so verstanden)
+
+1. Ein fremdes System stellt Lieferantenbestellungen über eine REST-API bereit. SHCWare soll sie als
+   Bestellungen anlegen (`T141BEK` Kopf, `T146BEP` Positionen).
+2. Zu diesen Bestellungen soll die Ware zugebucht werden (Wareneingang, `T625WEK`/`T628WEPO` → `T142ZUKO`/`T147ZUG`,
+   Bestand in `T075LAG`).
+
+Offen ist vor allem, **wodurch die Zubuchung ausgelöst wird** – davon hängt der Aufwand am stärksten ab (Abschnitt 6).
+
+## 2. Ergebnis der Machbarkeitsprüfung (vorläufig)
+
+| Teil | Einschätzung | Begründung |
+|---|---|---|
+| REST-Abruf aus der Datenbank | **machbar**, Baustein vorhanden | Package `SHC_UTL_HTTP` mit Protokoll `T401HTTPREQ` (im Schema `SHC` 16 Zeilen → wird benutzt), Zugangsdaten in `T611WSDL` |
+| Bestellung anlegen | **machbar**, Weg noch zu bestätigen | Kein fertiger Bestellimport gefunden. Eigenes Import-Package, das das Standard-Package `SHC_EK001` aufruft – nach dem Muster von `SHC043` (LogiCAL-Import, ruft `SHC_AB001` auf) |
+| Ware zubuchen, vom Benutzer bestätigt | **machbar** | Wareneingangsvorgang vorbereiten, Benutzer verbucht in EK010. Dafür gibt es schon zwei Standardwege (Lieferavis, MDE) |
+| Ware vollautomatisch zubuchen | **bedingt machbar**, größtes Risiko | Die Buchung schreibt Bestand, Durchschnittspreis, Statistik, Rückstandszuteilung, Chargen. Nur über die Standard-Buchungsroutine, nie mit eigenen `INSERT`/`UPDATE` |
+| Fertige Standardfunktion von SHC | **unklar** – bei SHC anfragen | Es gibt Tabellen für „externe Bestellvorschläge über REST“ (`T130BEVO_EXTERN`) und eine allgemeine LVS-Schnittstelle mit Wareneingang; beide im Schema `SHC` leer |
+
+Kurz: Es gibt **kein fertiges Werkzeug**, das beides zusammen erledigt, aber fast alle Einzelteile sind in SHCWare
+vorhanden. Eine eigene Lösung ist realistisch, wenn sie die Standard-Packages aufruft statt Belegtabellen direkt
+zu beschreiben.
+
+## 3. Vorhandene Bausteine in SHCWare
+
+### 3.1 HTTP/REST
+- **`SHC_UTL_HTTP.fRequest`** – ausgehende HTTP-Aufrufe aus der Datenbank; jeder Aufruf wird in `T401HTTPREQ`
+  protokolliert (URL, Methode, Header, Body, Statuscode, Antwort, Fehlertext).
+- **`SHC_UTL_HTTP.pRest_POST_ReceiveData`** – eingehende REST-POSTs; Protokoll `T401HTTPREC` (`MAINMODULE`,
+  `SUBMODULE`, Body als BLOB/CLOB, `PROCESS_STATE`). Im Schema `SHC` leer.
+- **`T611WSDL`** – Konfiguration je Webservice: `BASEURL`, Benutzer/Passwort, Wallet (HTTPS), Proxy, `AUTHKEY`,
+  OAuth-Felder (`TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET`, `ACCESS_TOKEN`, `ACCESS_TOKEN_EXPIRATION`).
+- In der Datenbank sind außerdem ORDS und APEX installiert (Schemas `ORDS_METADATA`, `APEX_*`) – ein eigener
+  REST-Eingang wäre damit technisch möglich, falls das fremde System liefern statt abgeholt werden soll.
+- **`SHC_SCHEDULER_JOBS`** – SHCWare arbeitet mit Datenbank-Jobs; ein Abrufjob passt ins vorhandene Muster.
+
+### 3.2 Bestellungen von außen
+- **`T130BEVO_EXTERN`** – Bestellvorschläge eines externen Systems, verknüpft über `RECEIVEID` mit `T401HTTPREC`.
+  Felder: Betrieb, Lager, Lieferant, Artikel, Menge, `AUTO` (`J` = Bestellung wird automatisch angelegt, sonst
+  nach SHC322-Parameter `AUTOBESTELL`). **Das ist die Standardfunktion, die der Anforderung am nächsten kommt.**
+  Grenzen laut Tabellenaufbau: kein Preis, kein Liefertermin, keine fremde Bestellnummer; das fremde System muss
+  die Daten an SHCWare **senden** (kein Abruf).
+- **`T646VOR`** (+ Programm EK001V) – Bestellvorschläge, aus denen SHCWare Bestellungen automatisch aufbaut
+  (mit Preis, Bestellart, Termin). Interne Arbeitstabelle; direktes Befüllen nur nach Rücksprache mit SHC.
+- **`T623KOPF`/`T624POS` + Package `SHC027`** – die allgemeine Belegimport-Schnittstelle, im Schema `SHC` stark
+  genutzt (31.454 Köpfe). Sie baut **Verkaufsaufträge**; Bestellungen entstehen dort nur als Folge
+  (`T623PROT.FEHLERSART = 'B'`). Für einen Bestellimport nicht direkt nutzbar, aber Vorbild für Aufbau und
+  Fehlerprotokoll.
+- **User-Exit `SHC_EK001.SAVEKOPF`** mit Zugriff auf `shc_ek001.row_t141bek` – belegt, dass die Bestellerfassung
+  wie die Auftragserfassung als PL/SQL-Package mit Zeilenvariablen gebaut ist. Der Quelltext von `SHC_AB001` ist
+  lesbar (nicht verschlüsselt); für `SHC_EK001` ist das noch zu prüfen.
+
+### 3.3 Wareneingang
+- Ablauf im Standard: Vorgang `T625WEK` (`STATUS` 1 = Positionen zugeordnet, noch nicht verbucht; 2 = verbucht) →
+  Bestellzuordnung `T626BENR` → Lieferschein `T627LSNR` → Positionen `T628WEPO` (`LMENGE` = Buchungsmenge).
+  Beim Verbuchen entstehen `T142ZUKO` (Lieferscheinkopf) und `T147ZUG` (Zugang), `T146BEP` wird fortgeschrieben
+  (`LIME`, `RUME`, `STAT`), dazu Bestand, Durchschnittspreis, Statistik `T096STAT`, Rückstandszuteilung `T631RZ`.
+- **Lieferavis (EDI DESADV):** `T628LAK`/`T628LAP` mit `WE_VORGANG` → `T625WEK`; Import über Package
+  `SHC_EDIFACT` (Job `SHC_EDIFACT.Import`, Steuerung `T680IMP` mit Dateipfad je EDI-Art). Dateibasiert.
+- **MDE-Wareneingang:** Zwischentabelle `T628ZWEPO` (gleicher Aufbau wie `T628WEPO`), Dateiimport
+  `T680MDES`/`T680MDEP`, Differenzen `T628WEMDE_DIFFERENZEN`.
+- **„WE direkt“:** Bestellart-Schalter `T015BART.PA30`, dazu `T141BEK_ZUSI.LSNR` („Lieferscheinnummer für
+  Wareneingang-Direkt“) und `T625WEK.VORVORGANG` („automatische Bildung WE nach Buchung“). Bestellung und
+  Zubuchung in einem Zug – passend, falls die Ware beim Import schon da ist.
+- **Allgemeine LVS-Schnittstelle** (`T620LVS_KOPF`, `T620LVS_WEBREQUESTS`, `T620LVS_PARAMETER`): Aufgaben wie
+  „Wareneingang“ in beide Richtungen, auch per Webrequest. Im Schema `SHC` leer, vermutlich eigenes Modul.
+- Bekannte Packages: `SHC_EK010_3` (u.a. Exit `FUELL_T147ZUG`, Konstante `DIAS/VERFNEGA`), `SHC_EK010_6`,
+  `EK010_4` (Rückstandszuteilung).
+
+## 4. Lösungswege
+
+### Weg A – Standardfunktion von SHC (zuerst klären)
+Anfrage an SHC: Gibt es ein Modul für den Import von Bestellungen über REST (Umfeld `T130BEVO_EXTERN`,
+`SHC_UTL_HTTP.pRest_POST_ReceiveData`) und für Wareneingänge von außen (LVS-Schnittstelle, DESADV-Import)?
+Vorteil: releasefest, Wartung bei SHC. Nachteil: Lizenz/Kosten, passt nur, wenn das fremde System das
+SHC-Format bedienen kann.
+
+### Weg B – Eigene Lösung in der Datenbank (Empfehlung, falls A nicht passt)
+
+```
+ REST-API ──(1) Abrufjob──▶ Rohdaten ──(2) Zerlegen──▶ Zwischentabellen ──(3) Prüfen/Zuordnen
+                                                                │
+                      (6) Rückmeldung an API ◀── Status ◀── (4) Bestellung über SHC_EK001
+                                                                │
+                                                        (5) Wareneingangsvorgang → EK010
+```
+
+1. **Abruf:** Datenbank-Job (z.B. alle 15 Minuten) ruft über `SHC_UTL_HTTP.fRequest` die neuen/geänderten
+   Bestellungen ab. Zugangsdaten in `T611WSDL`, Protokoll automatisch in `T401HTTPREQ`.
+2. **Zerlegen:** JSON mit `JSON_TABLE` in eigene Zwischentabellen schreiben (Kopf, Position, Wareneingang,
+   Protokoll; eigener Namensraum, mit SHC abstimmen). Schlüssel = Bestell-ID des fremden Systems → jeder Satz
+   wird nur einmal verarbeitet, ein zweiter Abruf erzeugt keine doppelte Bestellung.
+3. **Prüfen/Zuordnen:** Lieferant → `T056AD` (`SART = 'L'`, `ADRN = KRNR`); Artikel → `T051ART` über Artikelnummer,
+   Lieferanten-Artikelnummer (`ARLI`) oder EAN; Lager; Mengen- und Preiseinheit (`TXMEEK`, `PREIEK`, `UMRFAK`);
+   Liefertermin. Fehlerhafte Sätze bleiben mit Fehlertext stehen und laufen nach Korrektur erneut.
+4. **Bestellung anlegen:** über die Routinen von `SHC_EK001` (Kopf initialisieren, Positionen speichern,
+   abschließen), damit Nummernkreis, Preisfindung, Bestellbestand im Lagerstamm (`T075LAG.BEME`), Rückstände und
+   Zusatztabellen (`T141BEK_ZUSI`, `T146BEP_ZUSI`, `T149KTXT`) wie bei einer Handerfassung entstehen.
+   Eigene **Bestellart** für diese Importe (ohne Druck/Versand an den Lieferanten, `T015BART.PA01`), fremde
+   Bestellnummer in ein Kopffeld für Suche und Dublettenprüfung.
+5. **Wareneingang:** je nach Auslöser (Abschnitt 6):
+   - *Stufe 1:* Vorgang mit Lieferschein und Mengen vorbereiten (`STATUS = 1`), Benutzer prüft und verbucht in
+     EK010 – geringes Risiko, sofort nutzbar.
+   - *Stufe 2:* automatische Verbuchung über die Standardroutine, sobald deren Aufruf aus dem Quelltext geklärt
+     und im Testsystem bewiesen ist. Artikel mit Charge, Seriennummer, Kabeltrommel oder Stahl-Längen bleiben
+     in Stufe 1.
+   - *Alternative:* Bestellart mit „WE direkt“, wenn Bestellung und Zugang zeitgleich kommen.
+6. **Rückmeldung/Überwachung:** Status je Satz (neu, geprüft, Bestellung angelegt, Wareneingang gebildet, gebucht,
+   Fehler), Fehlerliste als Abfrage oder Mail an den Einkauf, optional Rückmeldung der SHCWare-Bestellnummer an
+   die API.
+
+### Weg C – Dienst außerhalb der Datenbank
+Kleines Programm auf einem Server holt die Daten von der API und schreibt sie in dieselben Zwischentabellen
+(Schritte 3–6 wie Weg B) oder erzeugt Dateien für den EDI-Import. Sinnvoll, wenn die Datenbank nicht ins Internet
+darf, die API aufwendig ist (OAuth-Abläufe, Seitenweise-Abruf, Webhooks) oder der Kunde schon eine
+Integrationsplattform betreibt. Nachteil: ein weiteres System zu betreiben.
+
+### Nicht empfohlen
+Direktes `INSERT` in `T141BEK`/`T146BEP` (108 bzw. 83 Spalten, viele Folgetabellen) und erst recht in
+`T147ZUG`/`T075LAG`. Bestellbestand, Rückstände, Durchschnittspreis und Rechnungsprüfung hängen daran; Fehler
+fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
+
+## 5. Risiken und Sonderfälle
+
+- **Aufruf der Standard-Packages außerhalb der Maske:** `SHC_EK001` braucht einen Sitzungskontext (Betrieb,
+  Sachbearbeiter – `shc_session.get_betr`, `shc_current_sac`). Wie ein Job den setzt, ist aus `SHC027`/`SHC043`
+  abzulesen. Entscheidender Prüfpunkt.
+- **Releasewechsel:** Eigener Code hängt an Package-Schnittstellen von SHC → nach jedem SHCWare-Update Testlauf.
+  Mit SHC abstimmen, ob die Routinen als Schnittstelle zugesagt werden.
+- **Artikel mit Sonderlogik:** Charge, Seriennummer (`GEKZ`), Kabel/Stahl (`KATR`, Längen), Pakete/Stücklisten
+  (`KZSL`), Sammelartikel.
+- **Preise:** Preis aus der API (manueller Preis) oder SHCWare-Preisfindung? Wirkt auf Durchschnittspreis und
+  Rechnungsprüfung (`T142ZUKO.RENR`).
+- **Teil-, Über- und Unterlieferung**, Storno und nachträgliche Änderung einer schon importierten Bestellung.
+- **Auftragsbezug:** Bestellungen mit `AINR`/`APOS` lösen Rückstandszuteilung aus.
+- **Mandanten:** Artikelstamm liegt unter `T070BETR.BETART` (bei BS für 30 und 70 unter 30).
+- **Technik:** Netzwerkfreigabe (ACL) und Wallet für HTTPS, Oracle-Version für JSON-Funktionen, Testumgebung.
+- **Zugangsdaten** der API gehören in `T611WSDL` bzw. einen Wallet, nicht in Quelltext oder Repo.
+
+## 6. Offene Fragen an den Kunden
+
+1. Welcher Mandant/Betrieb, welches Lager?
+2. Welches System steckt hinter der API? Gibt es eine Beschreibung (OpenAPI/Swagger) und einen Testzugang?
+3. Holt SHCWare ab, oder kann das fremde System senden? Anmeldung (API-Key, Basic, OAuth)?
+4. Was genau ist eine „Lieferantenbestellung“ dort: eine Bestellung, die dort erfasst und schon an den
+   Lieferanten gegangen ist? Soll SHCWare sie noch drucken/versenden?
+5. **Auslöser der Zubuchung:** eigene Meldung der API (Lieferschein/Wareneingang), sofort beim Import, oder
+   Mitarbeiter im Wareneingang?
+6. Zuordnung: Welche Artikelnummer liefert die API (eigene, Lieferanten-Nr., EAN)? Welche Lieferantennummer?
+7. Preise, Mengeneinheiten, Liefertermin aus der API oder aus SHCWare?
+8. Mengengerüst (Bestellungen/Positionen pro Tag), gewünschte Aktualität.
+9. Änderungen und Stornos: kommen sie über die API, und was soll in SHCWare passieren?
+10. Wer bearbeitet Fehlerfälle (unbekannter Artikel/Lieferant)?
+
+## 7. Nächste Schritte
+
+1. Mandant festlegen, Prüfabfragen aus `queries/rest_bestellimport_machbarkeit.sql` der Reihe nach ausführen
+   (vorhandene Packages, Quelltext lesbar, HTTP-Nutzung, Oracle-Version, Bestellarten).
+2. Parallel Anfrage an SHC (Weg A) und Fragen aus Abschnitt 6 an den Kunden.
+3. Aus dem Quelltext den Aufruf für „Bestellung anlegen“ und „Wareneingang verbuchen“ herleiten.
+4. Entscheidung Weg A/B/C, Aufwandsschätzung, dann Prototyp im Testsystem: eine Bestellung, ein Wareneingang.

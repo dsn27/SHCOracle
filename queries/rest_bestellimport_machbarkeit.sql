@@ -1,0 +1,105 @@
+-- Zweck:    Machbarkeitsprüfung "Lieferantenbestellungen aus REST-API importieren + Ware zubuchen":
+--           Welche Bausteine (Packages, HTTP, Jobs, Bestellarten) sind auf der Datenbank vorhanden und nutzbar?
+--           Konzept: shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md
+-- Mandant:  noch offen. Ohne Schema-Präfix – im Schema des Mandanten anmelden. Abfragen auf ALL_OBJECTS/
+--           ALL_SOURCE filtern mit owner = user (= angemeldetes Schema).
+-- Geprüft:  ENTWURF 2026-12-16 – noch keine Abfrage ausgeführt. Schritt für Schritt, je Schritt Ergebnis
+--           zurückmelden. Nur lesend.
+-- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
+
+-- 1) Sind die Packages da, gültig und wann zuletzt geändert?
+select object_name, object_type, status, last_ddl_time
+  from all_objects
+ where owner = user
+   and object_type in ('PACKAGE', 'PACKAGE BODY', 'PROCEDURE', 'FUNCTION')
+   and (   object_name like 'SHC_UTL_HTTP%'
+        or object_name like 'SHC_EK001%'
+        or object_name like '%EK010%'
+        or object_name like 'SHC_EDIFACT%'
+        or object_name like 'SHC027%'
+        or object_name like 'SHC043%'
+        or object_name like '%LVS%'
+        or object_name like '%BEVO%')
+ order by object_name, object_type;
+
+-- 2) Quelltext lesbar? Zeile 1-3 je Package: steht dort "wrapped", ist er verschlüsselt.
+select name, type, line, text
+  from all_source
+ where owner = user
+   and name in ('SHC_UTL_HTTP', 'SHC_EK001', 'SHC_EK010_3', 'SHC_EDIFACT', 'SHC027')
+   and line <= 3
+ order by name, type, line;
+
+-- 3) Wird HTTP aus der Datenbank schon benutzt? Wohin, mit welchem Ergebnis?
+select requestid, request_date, request_method, url, http_status_code,
+       request_content_type, response_content_type, exception_code, exception_message
+  from t401httpreq
+ order by request_date desc;
+
+-- 3b) Eingerichtete Webservices (ohne Passwörter/Schlüssel)
+select manr, sart, baseurl, wuser, walletpath, proxy, wsart, access_token_expiration
+  from t611wsdl
+ order by manr, sart;
+
+-- 4) Schnittstelle von SHC_UTL_HTTP (Spezifikation komplett; als CSV exportieren)
+select line, text
+  from all_source
+ where owner = user
+   and name = 'SHC_UTL_HTTP'
+   and type = 'PACKAGE'
+ order by line;
+
+-- 5) Oracle-Version (JSON_TABLE gibt es ab 12.1.0.2)
+select banner from v$version;
+
+-- 6) Öffentliche Routinen der Bestellerfassung und des Wareneingangs
+select object_name as paket, procedure_name, overload
+  from all_procedures
+ where owner = user
+   and (object_name like 'SHC_EK001%' or object_name like '%EK010%')
+   and procedure_name is not null
+ order by object_name, subprogram_id;
+
+-- 7) Wer ruft SHC_EK001 auf? (Vorbild für einen Aufruf ohne Maske, z.B. automatischer Bestellaufbau)
+select name, type, referenced_name
+  from all_dependencies
+ where owner = user
+   and referenced_owner = user
+   and referenced_name in ('SHC_EK001', 'T147ZUG', 'T628WEPO', 'T628ZWEPO', 'T130BEVO_EXTERN')
+   and type in ('PACKAGE BODY', 'PROCEDURE', 'FUNCTION', 'TRIGGER')
+ order by referenced_name, name;
+
+-- 8) Bestellarten: Druck (PA01), Lagerfortschreibung (PA02), Bestellnr.-Eingabe (PA07), WE direkt (PA30)
+--    MANR anpassen.
+select manr, bart, txtba, pa01, pa02, pa03, pa06, pa07, pa30, pa50, erlt
+  from t015bart
+ where manr = :manr
+ order by bart;
+
+-- 9) Mengengerüst und Sonderfälle der letzten 12 Monate: Zugänge je Bestellart, Zugangsart, Kabel/Charge
+--    (ARTZUG: leer = EK010E, 1 = EK009, 2 = UP147N; KATR 7 = Charge). MANR anpassen.
+select k.bart, z.artzug, z.katr, z.gekz,
+       count(*)               as zugangspositionen,
+       count(distinct z.benr) as bestellungen
+  from t147zug z
+  join t141bek k
+    on k.manr = z.manr
+   and k.benr = z.benr
+ where z.manr = :manr
+   and z.buda >= add_months(trunc(sysdate), -12)
+ group by k.bart, z.artzug, z.katr, z.gekz
+ order by zugangspositionen desc;
+
+-- 10) Laufende Datenbank-Jobs von SHCWare
+select jobname, repeatinterval, startdate, enddate
+  from shc_scheduler_jobs
+ order by jobname;
+
+-- 11) Aktive Funktionskonstanten rund um Bestellung/Wareneingang
+select apptyp, konstante, manr, kennung, inhalt
+  from t323fkon
+ where upper(konstante) like '%BESTELL%'
+    or upper(konstante) like '%EK001%'
+    or upper(konstante) like '%EK010%'
+    or upper(konstante) like '%WE\_%' escape '\'
+ order by konstante, manr;

@@ -275,6 +275,27 @@ je Mandant ein Schema.
   lesen → Aufrufstelle und Zielfeld in `ALL_SOURCE` suchen → Umfeld lesen (wann läuft der Exit, wer setzt das
   Feld sonst noch) → Datenprüfung → Code + Testvariante je Sachbearbeiter (`shc_current_sac`).
 
+## Schnittstellen-Bausteine Einkauf/Wareneingang (aus Kommentaren, 2026-12-16 – **auf DB ungeprüft**)
+Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zubuchen“, Konzept in
+`shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Prüfabfragen in `queries/rest_bestellimport_machbarkeit.sql`.
+- **HTTP:** Package `SHC_UTL_HTTP` – `fRequest` (ausgehend, Protokoll `T401HTTPREQ`, im Schema `SHC` 16 Zeilen),
+  `pRest_POST_ReceiveData` (eingehend, Protokoll `T401HTTPREC`, leer). Zugangsdaten je Webservice in `T611WSDL`
+  (Basis-URL, Wallet, Proxy, OAuth-Felder), FTP in `T611FTP`. Jobs: View `SHC_SCHEDULER_JOBS`.
+- **Bestellung von außen:** `T130BEVO_EXTERN` (externe Bestellvorschläge über `T401HTTPREC.RECEIVEID`, `AUTO = 'J'` →
+  automatische Bestellung, sonst SHC322-Parameter `AUTOBESTELL`; ohne Preis/Termin/Fremdnummer). `T646VOR` =
+  Vorschlagstabelle für den automatischen Bestellaufbau (EK001V). `T623KOPF`/`T624POS` + `SHC027` bauen
+  **Verkaufsaufträge**, nicht Bestellungen (`T623PROT.FEHLERSART = 'B'` nur als Folge).
+- **Wareneingang:** `T625WEK` (`STATUS` 1 = zugeordnet/unverbucht, 2 = verbucht) → `T626BENR`, `T627LSNR`,
+  `T628WEPO` (`LMENGE` = Buchungsmenge) → verbucht nach `T142ZUKO` (`LFDWES` = Vorgang) und `T147ZUG`
+  (`FRN4` = Vorgang, `FRN8` = Vorgangsposition; `ARTZUG` leer = EK010E, 1 = EK009, 2 = UP147N).
+  Oracle-FKs vorhanden: `T626BENR`/`T627LSNR`/`T628ZWEPO` → `T625WEK` (`VORGANG`), `T628WEPO` → `T627LSNR`
+  (`VORGANG, LSID`).
+- **Vorerfassung von außen:** Lieferavis `T628LAK`/`T628LAP` (`WE_VORGANG` → `T625WEK`; Import `SHC_EDIFACT`,
+  Steuerung `T680IMP`), MDE `T628ZWEPO` und `T680MDES`/`T680MDEP`, allgemeine LVS-Schnittstelle `T620LVS_*`.
+- **„WE direkt“:** `T015BART.PA30`, `T141BEK_ZUSI.LSNR`, `T625WEK.VORVORGANG`.
+- **Status Bestellung:** `T141BEK.STAT` 1 = in Erfassung, 2 = erfasst, 5 = gedruckt, 9 = storniert;
+  `T146BEP.STAT` T = Teillieferung, E = erledigt, L = gelöscht; `T141BEK.KZBW` = Bestellweg (5 = Edifact, 6 = URL).
+
 ## Fremdbestand (Abfragen eines anderen SHCWare-Kunden)
 Nur abgeleitetes, neutrales Wissen – Originale werden nicht im Repo gespeichert.
 Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
