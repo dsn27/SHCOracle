@@ -13,8 +13,9 @@
 --           Schritt 3 ausgeführt (nur apex.shcom.de, alle 15 Aufrufe ORA-28759).
 --           Schritt 3b ausgeführt (T611WSDL bei BS leer). Spezifikationen SHC_EK001/SHC_EK001_I
 --           am 2026-12-16 gelesen (Setter für alle Kopf-/Positionsfelder, Fremdreferenz S_REF).
---           Schritt 8 am 2026-12-16 ausgeführt (6 Bestellarten je Betrieb, keine ohne Druck). Arbeitsstand jetzt:
---           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 8b, 9-11) ENTWURF. Schritt für Schritt,
+--           Schritt 8 am 2026-12-16 ausgeführt (6 Bestellarten je Betrieb, keine ohne Druck).
+--           Schritt 8b am 2026-12-16 ausgeführt (Wareneingang auch bei STAT = 2, Druck nicht nötig). Arbeitsstand jetzt:
+--           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -137,6 +138,15 @@ select lvs, lvsnummer, aufgabenkennung, richtung, status,
   from t620lvs_kopf
  group by lvs, lvsnummer, aufgabenkennung, richtung, status
  order by lvs, lvsnummer, aufgabenkennung, richtung, status;
+
+-- 4d) Spezifikationen des Wareneingangs komplett (als CSV exportieren): Signaturen für Vorgang anlegen,
+--     Mengen eintragen, buchen.
+select name, line, text
+  from all_source
+ where owner = user
+   and name in ('SHC_EK010_1', 'SHC_EK010_3')
+   and type = 'PACKAGE'
+ order by name, line;
 
 -- 5) Oracle-Version (JSON_TABLE gibt es ab 12.1.0.2)
 select banner from v$version;

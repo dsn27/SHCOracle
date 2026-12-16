@@ -273,6 +273,13 @@ sich abschalten, ohne `B` anzufassen. Zu prüfen: Auswertungen/Listen, die fest 
 Zulassung der Bestellart je Sachbearbeiter/Lager/Lieferant (`CheckBart`); ob der Wareneingang eine gedruckte
 Bestellung (`STAT = 5`) voraussetzt (Prüfschritt 8b).
 
+**Ergebnis Prüfschritt 8b (16.12.2026):** Der Wareneingang setzt **keine gedruckte Bestellung** voraus – in
+Betrieb 30 stehen 1.163 Bestellungen der Art `B` auf „erfasst“ (`STAT = 2`), 1.148 davon haben einen Zugang.
+Damit ist eine eigene Bestellart nicht nötig, um den Druck zu vermeiden: Die Schnittstelle legt die Bestellung
+mit `B` an und druckt einfach nicht. **Empfehlung jetzt: Bestellart `B` verwenden**; erkennbar bleiben die
+importierten Bestellungen über den eigenen Sachbearbeiter und `T141BEK_ZUSI.S_REF`. Eine eigene Bestellart nur,
+wenn der Kunde die importierten Bestellungen in Listen getrennt sehen will.
+
 ### Nicht empfohlen
 Direktes `INSERT` in `T141BEK`/`T146BEP` (108 bzw. 83 Spalten, viele Folgetabellen) und erst recht in
 `T147ZUG`/`T075LAG`. Bestellbestand, Rückstände, Durchschnittspreis und Rechnungsprüfung hängen daran; Fehler

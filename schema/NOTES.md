@@ -399,6 +399,14 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   `0` oder leer), alle mit Standard-Nummernkreis (`PA50 = 0`). Zusätzlich gibt es im Schema `BS` einen Betrieb
   **`MANR = 1`** mit den Bestellarten `A`/`B`/`R` ohne Belege – vermutlich Vorlage-/Auslieferungsbetrieb von SHC.
   Mengengerüst: knapp 4.000 Lagerbestellungen im Jahr über beide Betriebe (ca. 16 je Arbeitstag).
+- **Wareneingang braucht keine gedruckte Bestellung** (BS, geprüft 2026-12-16, Bestellungen der letzten 12 Monate,
+  `T141BEK` → `T147ZUG` über `MANR, BENR` per `EXISTS`): Bestellart `B`, Betrieb 30: `STAT = 2` (erfasst, nicht
+  gedruckt) 1.163 Bestellungen, davon 1.148 mit Zugang; `STAT = 5` (gedruckt) 2.243, davon 2.149 mit Zugang;
+  `STAT = 9` (storniert) 76, keine mit Zugang; `STAT = 1` 7. Betrieb 70: fast alles `STAT = 5` (414 von 439).
+  Der Druck ist also freiwillig, obwohl `PA01` „mit Druck“ sagt; rund ein Drittel der Bestellungen in Betrieb 30
+  wird nie gedruckt. Bestellweg `KZBW` bei `B`: überwiegend `0` (Brief/Normal) und `3` (Mail, 30: 871, 70: 326),
+  wenige `2` (Fax); **kein Edifact (`5`), keine URL (`6`)**. Interne Bestellungen `BI` haben teils `KZBW = 9`
+  (im Spaltenkommentar nicht erklärt). Stornoquote ca. 2 %.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.
