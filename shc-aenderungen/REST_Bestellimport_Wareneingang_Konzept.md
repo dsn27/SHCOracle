@@ -318,6 +318,9 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 8. Mengengerüst (Bestellungen/Positionen pro Tag), gewünschte Aktualität.
 9. Änderungen und Stornos: kommen sie über die API, und was soll in SHCWare passieren?
 10. Wer bearbeitet Fehlerfälle (unbekannter Artikel/Lieferant)?
+11. **Lieferschein-Archiv (Betrieb 30):** Im Wareneingang ist dort ein DMS-Code (Barcode, Format
+    `[BSM-]9999[-]99999999`) Pflicht. Liefert die API einen solchen Code, wird der Lieferschein weiter von Hand
+    gescannt und nachträglich zugeordnet, oder darf die automatische Zubuchung ohne Archivbezug laufen?
 
 ## 7. Nächste Schritte
 
@@ -343,7 +346,7 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 | `HCC_REST_PARAMETER` | Einstellungen je Betrieb | `MANR`, `LANR` (Standardlager), `SAC` (Sachbearbeiter der Schnittstelle), `BART` (Bestellart, Vorgabe `B`), `AKTIV` |
 | `HCC_REST_BESTELLUNG` | eine Zeile je Bestellung der API | `ID` (PK, Sequenz), `QUELLE_ID` (ID der API, **eindeutig**), `MANR`, `LANR`, `LIEFERANT_EXTERN`, `KRNR`, `BESTELLDATUM`, `LIEFERTERMIN`, `ROHDATEN` (CLOB, JSON wie empfangen), `STATUS`, `FEHLERTEXT`, `BENR`, `ANGELEGT_AM`, `VERARBEITET_AM`, `VERSUCHE`, `RUECKMELDUNG_AM` |
 | `HCC_REST_BESTELLPOS` | Positionen dazu | `ID`, `BESTELLUNG_ID` (FK), `QUELLE_POS_ID`, `ARTIKEL_EXTERN`, `ARNR`, `MENGE`, `MENGENEINHEIT`, `PREIS`, `PREISEINHEIT`, `LIEFERTERMIN`, `PONR`, `FEHLERTEXT` |
-| `HCC_REST_WARENEINGANG` | eine Zeile je gemeldeter Lieferung | `ID`, `QUELLE_ID` (**eindeutig**), `BESTELLUNG_ID` (FK), `LSNR`, `LSDAT`, `ROHDATEN`, `STATUS`, `FEHLERTEXT`, `VORGANG` (`T625WEK`), Zeitstempel wie oben |
+| `HCC_REST_WARENEINGANG` | eine Zeile je gemeldeter Lieferung | `ID`, `QUELLE_ID` (**eindeutig**), `BESTELLUNG_ID` (FK), `LSNR`, `LSDAT`, `DMSCODE`, `ROHDATEN`, `STATUS`, `FEHLERTEXT`, `VORGANG` (`T625WEK`), Zeitstempel wie oben |
 | `HCC_REST_WARENEINGANGPOS` | gelieferte Mengen | `ID`, `WARENEINGANG_ID` (FK), `BESTELLPOS_ID` (FK), `MENGE`, `CHARGE`, `WEPONR`, `FEHLERTEXT` |
 
 `STATUS` in beiden Kopftabellen: `0` neu · `1` in Arbeit · `2` erledigt · `9` Fehler (Nacharbeit nötig). Die
@@ -409,8 +412,14 @@ dem Fehlertext. `bestellung_pruefen` ordnet nur zu und prüft (Probelauf), legt 
   zurück (`FEHLER_WE_DIREKT`, `VORGANG_WE_DIREKT`).
 - `WE_Direkt` nimmt ersatzweise `T141BEK.ANGNR` als Lieferscheinnummer → `ANGNR` **nicht** als Ablage der
   API-Bestell-ID verwenden; bei `S_REF` bleiben.
-- Mehrere Funktionskonstanten steuern die Buchung (`POS_AKTIVIEREN`, `STATUSE`, `AUTORZ`, `BUCHEN_OHNE_CHARGE`,
-  `VERFNEGA`, `WENORUME` …) → Einstellung bei BS prüfen (Prüfschritt 11).
+- Funktionskonstanten bei BS (Prüfschritt 11, 16.12.2026): Keine der ablaufsteuernden Konstanten
+  (`POS_AKTIVIEREN`, `STATUSE`, `AUTORZ`, `BUCHEN_OHNE_CHARGE`, `VERFNEGA`, `WENORUME` …) ist gesetzt → es gilt
+  der Programmstandard, keine Sonderlogik zu beachten.
+- **DMS-Zwang in Betrieb 30** (`DMS_ZWANG` = `[BSM-]9999[-]99999999`): In der Maske muss beim Wareneingang ein
+  Barcode für das Lieferschein-Archiv eingegeben werden. Die Buchungsroutine selbst prüft das nicht – das Package
+  kann also ohne Code buchen, der Lieferschein hat dann aber keinen Archivbezug. Mit Code
+  (`SHC_Ek010_1.Set_T627Lsnr_DMSCode`) schreibt SHCWare die Verschlagwortung wie gewohnt. Fachliche Entscheidung
+  des Kunden (Frage 11); Feld `DMSCODE` in `HCC_REST_WARENEINGANG` vorsehen.
 
 Der Vorgang wird erst angelegt, wenn die Lieferung gemeldet ist: Unverbuchte Vorgänge löscht SHCWare nach
 5 Tagen (`SYS_Reorg`, laut Spaltenkommentar `T625WEK.STATUS`).
@@ -428,8 +437,8 @@ Nur **eine** Instanz des Dienstes verarbeitet; der Dienst öffnet je Aufruf eine
 Package-Zustand zurück.
 
 ### 8.4 Noch offen für den Entwurf
-- Funktionskonstanten des Wareneingangs bei BS (Prüfschritt 11) und eingerichtete User-Exits/Hooks
-  (`SHC_EK010_3.VALIDATEBUCHEN`, `uh_shc_ek010_3_001`).
+- Eingerichtete User-Exits/Hooks (`SHC_EK010_3.VALIDATEBUCHEN`, `uh_shc_ek010_3_001`).
+- Wie der DMS-Code heute gefüllt wird (Prüfschritt 12).
 - Verhalten der Setter für Preis und Termin (Body `SHC_EK001_I`).
 - Testweg für den Prototyp, siehe 8.5.
 

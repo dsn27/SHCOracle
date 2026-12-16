@@ -16,8 +16,9 @@
 --           Schritt 8 am 2026-12-16 ausgeführt (6 Bestellarten je Betrieb, keine ohne Druck).
 --           Schritt 8b am 2026-12-16 ausgeführt (Wareneingang auch bei STAT = 2, Druck nicht nötig).
 --           Schritt 4d am 2026-12-16 ausgeführt und gelesen (Signaturen Wareneingang).
---           Schritt 4e am 2026-12-16 ausgeführt und gelesen (Body SHC_EK010_3: Modi, Prüfungen, WE_Direkt). Arbeitsstand jetzt:
---           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9-11) ENTWURF. Schritt für Schritt,
+--           Schritt 4e am 2026-12-16 ausgeführt und gelesen (Body SHC_EK010_3: Modi, Prüfungen, WE_Direkt).
+--           Schritt 11 am 2026-12-16 ausgeführt (nur DMS_ZWANG für Betrieb 30 und EK010NAVI gesetzt). Arbeitsstand jetzt:
+--           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9, 10, 12) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -243,3 +244,20 @@ select apptyp, konstante, manr, kennung, inhalt, substr(bemerkung, 1, 200) as be
     or upper(konstante) like '%EK010%'
     or upper(konstante) like 'WE\_%' escape '\'
  order by konstante, manr, kennung;
+
+-- 12) Wie wird der DMS-Code (Barcode fürs Lieferschein-Archiv) heute gefüllt? Verbuchte Wareneingänge der
+--     letzten 12 Monate je Betrieb: Anzahl Lieferscheine, davon mit DMS-Code, davon mit Präfix BSM-.
+--     Join T627LSNR -> T625WEK über VORGANG (Oracle-FK, n:1).
+select k.manr,
+       count(*)                                           as lieferscheine,
+       count(l.dmscode)                                   as mit_dmscode,
+       count(case when l.dmscode like 'BSM-%' then 1 end) as mit_bsm_praefix,
+       min(length(l.dmscode))                             as laenge_min,
+       max(length(l.dmscode))                             as laenge_max
+  from t625wek k
+  join t627lsnr l
+    on l.vorgang = k.vorgang
+ where k.status = '2'
+   and k.buda >= add_months(trunc(sysdate), -12)
+ group by k.manr
+ order by k.manr;

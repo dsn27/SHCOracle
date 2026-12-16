@@ -472,6 +472,18 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     `BEZUGUEBERL`, `DMS_ZWANG`, `DMS_ZWANG_GSART`, `DMS_ZWANG_INT`, `ST_WE_VERSION`, `SETSTATDL`. User-Exits:
     `SHC_EK010_3.FUELL_T147ZUG`, `.REORDER_POS`, `.VALIDATEBUCHEN`; Hooks `uh_shc_ek010_3_001/_002/_003`.
   - Kein Lizenzhinweis im Body.
+- **Funktionskonstanten des Wareneingangs bei BS** (`T323FKON`, geprüft 2026-12-16): gesetzt sind nur
+  **`DIAS/DMS_ZWANG`** für `MANR = 30` mit Inhalt `[BSM-]9999[-]99999999` (= im Wareneingang muss ein DMS-Code in
+  diesem Format eingegeben werden; Betrieb 70 hat keinen Zwang) und `DIAS/EK010NAVI` = `T627LSNR.LSDAT`
+  (Navigation in der Maske). **Nicht gesetzt** – also Programmstandard: `POS_AKTIVIEREN` (N), `STATUSE` (N),
+  `AUTOVORGANG` (N), `WENORUME` (N), `AUTORZ`, `VERFNEGA`, `BUCHEN_OHNE_CHARGE` (N), `EK010_BUDA`, `BEZUGUEBERL`,
+  `DMS_ZWANG_GSART`, `DMS_ZWANG_INT`.
+  Der DMS-Zwang wird im Body `SHC_EK010_3` **nicht** beim Buchen geprüft (`DMS_ZWANG` kommt nur in
+  `Build_Folge_WE` vor, um den Code in den Folgevorgang zu übernehmen) – die Pflichtprüfung sitzt demnach in der
+  Maske EK010 (Schluss aus dem Body, Maske nicht einsehbar). Der Code steht in `T627LSNR.DMSCODE`; ist er gefüllt,
+  schreibt `Ausgabe_DMS` beim Buchen die Verschlagwortung für das Archiv (`SHC_DMS.Add_FileId(<Code>, 'WEL')`,
+  Schlagworte Lieferant, Lieferschein, Bestellnummern). Ohne Code bucht das Package, aber der Lieferschein hat
+  dann keinen Archivbezug.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**. Eigene Tabellen und Packages beginnen mit
