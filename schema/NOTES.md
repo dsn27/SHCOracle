@@ -431,6 +431,47 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     → WE-Vorgang erst anlegen, wenn wirklich gebucht wird. `T628WEPO.STATUS`: `T` = Teillieferung, `E` = erledigt;
     `LMENGE` = Menge, mit der gebucht wird; `TEILMENGE` = Menge der jeweiligen Zubuchung (mehrfach buchbar).
   - Kein Lizenzhinweis in beiden Spezifikationen.
+- **`SHC_EK010_3` – Body gelesen (BS, 2026-12-16, 13.475 Zeilen; noch nicht selbst ausgeführt):**
+  - **`Vorgang_Buchen(inVorgang, inModus)`** (Z. 8235 ff.): ruft selbst zuerst `Pruefen_ob_gebucht_werden_kann` auf
+    (Fehlertext → Rückgabe, nichts gebucht), trägt `SHC_Current_Sac` als Sachbearbeiter in `T625WEK` ein,
+    verarbeitet je Lieferschein/Bestellung (`Lieferung_Verarbeiten`), setzt `T625WEK.STATUS = '2'` und
+    **schreibt fest** (`Vorgang_Beenden`), danach Umbuchung/Workflow und Hook `uh_shc_ek010_3_001(<Vorgang>)`.
+    Rückgabe `NULL` = gebucht; `'Fehler beim Verbuchen , Siehe Fehlerprotokoll'` bei Fehler in der Verarbeitung;
+    bei einer Exception: Protokoll (`shc_protokoll`), `ROLLBACK`, Exception wird **weitergereicht** → Aufrufer
+    muss sie fangen.
+  - **Modi** (`inModus`, max. 10 Zeichen): leer = normal mit Rückstandszuteilung; **`ORZ`** = ohne
+    Rückstandszuteilung auf den Bezug; `SPLITT_LS` = gar keine Rückstandszuteilung (aus `SHC_EK010R`);
+    `E` = Enderfassung (Buchungsdatum wird auf heute gesetzt, außer Konstante `DIAS/EK010_BUDA`); `V` =
+    Vorerfassung; `WE_DIREKT` = Aufruf aus `WE_Direkt`.
+  - **Teilverbuchung:** Hat mindestens eine Position `TEILMENGE ≠ 0`, bucht die Routine nur diese Positionen und
+    darf dann auch auf einen schon verbuchten Vorgang (`STATUS = 2`) erneut buchen. Ohne Teilmenge und mit
+    Konstante `DIAS/POS_AKTIVIEREN = J` tauscht `pSwitch_Vstatus` vorher `VSTATUS`/`LMENGE` der Positionen.
+  - **`Pruefen_ob_gebucht_werden_kann`** (Z. 2482 ff.) meldet u.a.: Vorgang nicht gefunden / schon verbucht,
+    Position ohne Lieferschein, Seriennummern fehlen, Rückstandszuteilungsvorschlag anpassen, Kabellängen bzw.
+    Chargen/Längen fehlen (Konstante `BUCHEN_OHNE_CHARGE`), Stahllängen fehlen, CE-Zertifikat (Bauprodukte),
+    **Wareneingangssperre** der Bestellposition (`T146BEP_ZUSI.WS_GRUND`), Lagerbestand würde negativ,
+    Korrektur- und Warenpositionen gemischt, User-Exit `SHC_EK010_3.VALIDATEBUCHEN`. Die Sperrprüfung „Bestellung
+    bei anderem Mitarbeiter in Arbeit“ läuft nur, wenn der Sitzungsparameter `AUFRUF_VORGANG_BUCHEN` = `EK010`
+    oder `EDI_RE` ist („nicht bei Schnittstellen“). **Achtung:** Die Routine schreibt selbst (u.a. `COMMIT`)
+    und gibt bei einer internen Exception `NULL` (= „kann gebucht werden“) zurück – als reiner Probelauf ungeeignet.
+  - **`Teilmenge_Eintragen`** (Z. 1194 ff.): Rückgabe 0 = komplett, 1 = Teillieferung, 2 = mehr als offen
+    (wird trotzdem eingetragen, Position `E`); setzt `TEILMENGE` und `STATUS` (`E`/`T`, Konstante `STATUSE`),
+    schreibt fest. **Bei einer Exception ebenfalls Rückgabe 0** → Erfolg nur durch Nachlesen von
+    `T628WEPO.TEILMENGE` sicher erkennbar.
+  - **`Fill_T628Wepo`** (Z. 951 ff.): Positionen aller Bestellungen aus `T626BENR` eintragen,
+    `T625WEK.STATUS = '1'`, `COMMIT`.
+  - **`WE_Direkt(manr, lanr, benr)`** (Z. 8459 ff.): legt Vorgang „Wareneingang direkt“ an, Lieferscheinnummer/-datum
+    aus `T141BEK_ZUSI.LSNR/LSDAT`, sonst aus **`T141BEK.ANGNR/ANGDAT`**; trägt für **alle** Positionen die offene
+    Menge ein (`Rest_Wie_Bestellt`) und bucht mit Modus `WE_DIREKT`. Keine Rückgabe – Ergebnis über
+    Sitzungsparameter `shc_util.get_parameter('FEHLER_WE_DIREKT')` (Fehlertext) und `'VORGANG_WE_DIREKT'`
+    (Vorgangsnummer); Parameter `DLAUTOWE = '1'` → nur anlegen, nicht buchen. Liest die Arbeitstabelle
+    `TMP_T028W` (Positionen entfernen/Menge ändern). Also nur für „ganze Bestellung auf einmal“.
+  - Rund 50 `COMMIT`-Stellen im Body → keine umschließende Transaktion möglich (bestätigt).
+  - Konstanten (`SHC_Get_Konstante('DIAS', …)`), die den Ablauf steuern: `POS_AKTIVIEREN`, `STATUSE`, `AUTORZ`,
+    `AUTOVORGANG`, `BUCHEN_OHNE_CHARGE`, `EK010_BUDA`, `VERFNEGA`, `WENORUME`, `WELAGO`, `WELAGOWF`, `WEKALK`,
+    `BEZUGUEBERL`, `DMS_ZWANG`, `DMS_ZWANG_GSART`, `DMS_ZWANG_INT`, `ST_WE_VERSION`, `SETSTATDL`. User-Exits:
+    `SHC_EK010_3.FUELL_T147ZUG`, `.REORDER_POS`, `.VALIDATEBUCHEN`; Hooks `uh_shc_ek010_3_001/_002/_003`.
+  - Kein Lizenzhinweis im Body.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.

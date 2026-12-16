@@ -386,9 +386,28 @@ dem Fehlertext. `bestellung_pruefen` ordnet nur zu und prüft (Probelauf), legt 
    Positionen über `SHC_EK010_3.Fill_T628Wepo(<Vorgang>, <BENR>)`. `VORGANG` sofort in die Zwischentabelle.
 4. Je gemeldeter Position die WE-Position suchen (`T628WEPO.BPONR` = `PONR` der Bestellposition) und
    `Teilmenge_Eintragen`. Mehr geliefert als offen → Fehler statt Buchung (Regel mit dem Kunden klären).
-5. `Pruefen_ob_gebucht_werden_kann`, dann `Vorgang_Buchen`. Fehlertext → `ROLLBACK`, Vorgang aufräumen
-   (`CLEAR_VORGANG`), `STATUS = 9`.
-6. Rückstandszuteilung wie im Standard (`SHC_EK010_4.Zuteilung`), `STATUS = 2`.
+   Nach jedem Aufruf `T628WEPO.TEILMENGE` nachlesen – die Funktion gibt auch bei einem internen Fehler `0` zurück.
+5. `Vorgang_Buchen(<Vorgang>, <Modus>)` in einem eigenen Block mit Fehlerbehandlung: Rückgabe leer = gebucht;
+   Fehlertext oder Exception → `ROLLBACK`, eingetragene Teilmengen zurücksetzen, `STATUS = 9`. Die Prüfung
+   `Pruefen_ob_gebucht_werden_kann` ruft `Vorgang_Buchen` selbst auf – nicht zusätzlich aufrufen.
+6. Modus: leer = mit Rückstandszuteilung wie in der Maske, `'ORZ'` = ohne (dann Zuteilung getrennt wie in
+   `SHC_LVS_IN` über `SHC_EK010_4.Zuteilung`). Entscheidung mit dem Kunden; `STATUS = 2`.
+
+**Erkenntnisse aus dem Body `SHC_EK010_3` (16.12.2026), die in den Entwurf eingehen:**
+- Eine zweite Lieferung zur selben Bestellung kann auf denselben Vorgang gebucht werden (Teilverbuchung) oder
+  einen neuen Vorgang bekommen. Wegen der 5-Tage-Löschung und der klareren Zuordnung: **je gemeldeter Lieferung
+  ein neuer Vorgang**.
+- Abgelehnt wird die Buchung u.a. bei fehlenden Seriennummern, Chargen, Kabel-/Stahllängen, aktiver
+  Wareneingangssperre der Bestellposition und wenn der Bestand negativ würde. Solche Artikel bleiben mit
+  Fehlertext stehen und müssen von Hand in EK010 gebucht werden – für die erste Ausbaustufe so vorsehen.
+- `WE_Direkt(<Betrieb>, <Lager>, <Bestellnummer>)` bucht die **ganze** Bestellung mit der offenen Menge in einem
+  Aufruf (Lieferschein aus `T141BEK_ZUSI.LSNR/LSDAT`). Passt nur, wenn der Kunde „sofort beim Import alles
+  zubuchen“ will (Frage 5); Teillieferungen gehen damit nicht. Das Ergebnis kommt nur über Sitzungsparameter
+  zurück (`FEHLER_WE_DIREKT`, `VORGANG_WE_DIREKT`).
+- `WE_Direkt` nimmt ersatzweise `T141BEK.ANGNR` als Lieferscheinnummer → `ANGNR` **nicht** als Ablage der
+  API-Bestell-ID verwenden; bei `S_REF` bleiben.
+- Mehrere Funktionskonstanten steuern die Buchung (`POS_AKTIVIEREN`, `STATUSE`, `AUTORZ`, `BUCHEN_OHNE_CHARGE`,
+  `VERFNEGA`, `WENORUME` …) → Einstellung bei BS prüfen (Prüfschritt 11).
 
 Der Vorgang wird erst angelegt, wenn die Lieferung gemeldet ist: Unverbuchte Vorgänge löscht SHCWare nach
 5 Tagen (`SYS_Reorg`, laut Spaltenkommentar `T625WEK.STATUS`).
@@ -406,8 +425,8 @@ Nur **eine** Instanz des Dienstes verarbeitet; der Dienst öffnet je Aufruf eine
 Package-Zustand zurück.
 
 ### 8.4 Noch offen für den Entwurf
-- Body `SHC_EK010_3`: Modi von `Vorgang_Buchen` (`'ORZ'`), Inhalt von `Pruefen_ob_gebucht_werden_kann`,
-  `WE_Direkt` (für den Fall „sofort beim Import zubuchen“), wo der Code festschreibt.
+- Funktionskonstanten des Wareneingangs bei BS (Prüfschritt 11) und eingerichtete User-Exits/Hooks
+  (`SHC_EK010_3.VALIDATEBUCHEN`, `uh_shc_ek010_3_001`).
 - Verhalten der Setter für Preis und Termin (Body `SHC_EK001_I`).
 - Testsystem für den Prototyp (eine Bestellung, eine Teillieferung, eine Restlieferung).
 - Namensregel für eigene Tabellen/Packages.

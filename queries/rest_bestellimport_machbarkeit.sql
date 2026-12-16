@@ -15,7 +15,8 @@
 --           am 2026-12-16 gelesen (Setter für alle Kopf-/Positionsfelder, Fremdreferenz S_REF).
 --           Schritt 8 am 2026-12-16 ausgeführt (6 Bestellarten je Betrieb, keine ohne Druck).
 --           Schritt 8b am 2026-12-16 ausgeführt (Wareneingang auch bei STAT = 2, Druck nicht nötig).
---           Schritt 4d am 2026-12-16 ausgeführt und gelesen (Signaturen Wareneingang). Arbeitsstand jetzt:
+--           Schritt 4d am 2026-12-16 ausgeführt und gelesen (Signaturen Wareneingang).
+--           Schritt 4e am 2026-12-16 ausgeführt und gelesen (Body SHC_EK010_3: Modi, Prüfungen, WE_Direkt). Arbeitsstand jetzt:
 --           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
@@ -229,11 +230,16 @@ select jobname, repeatinterval, startdate, enddate
   from shc_scheduler_jobs
  order by jobname;
 
--- 11) Aktive Funktionskonstanten rund um Bestellung/Wareneingang
-select apptyp, konstante, manr, kennung, inhalt
+-- 11) Funktionskonstanten, die laut Body SHC_EK010_3 den Wareneingang steuern, dazu alles mit EK001/EK010/WE
+--     im Namen. Nicht gesetzte Konstanten erscheinen nicht (dann gilt der Standard im Programm).
+--     MANR/KENNUNG leer = gilt für das ganze Schema.
+select apptyp, konstante, manr, kennung, inhalt, substr(bemerkung, 1, 200) as bemerkung
   from t323fkon
- where upper(konstante) like '%BESTELL%'
+ where upper(konstante) in ('POS_AKTIVIEREN', 'STATUSE', 'AUTORZ', 'AUTOVORGANG', 'BUCHEN_OHNE_CHARGE',
+                            'EK010_BUDA', 'VERFNEGA', 'WENORUME', 'WELAGO', 'WELAGOWF', 'WEKALK',
+                            'BEZUGUEBERL', 'DMS_ZWANG', 'DMS_ZWANG_GSART', 'DMS_ZWANG_INT', 'ST_WE_VERSION',
+                            'SETSTATDL', 'SETDADL', 'ANZMVPE_WE', 'RDVPEINT', 'EK010_NOTIZ', 'BE_VORSCHLAG')
     or upper(konstante) like '%EK001%'
     or upper(konstante) like '%EK010%'
-    or upper(konstante) like '%WE\_%' escape '\'
- order by konstante, manr;
+    or upper(konstante) like 'WE\_%' escape '\'
+ order by konstante, manr, kennung;
