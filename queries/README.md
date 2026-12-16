@@ -14,6 +14,7 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 | `t093nr_seriennummern_nachpflegen.sql` | Seriennummern zu gelieferter Auftragsposition nachtragen (T093NR), KBS | DML |
 | `t499isel7_alten_lsql_wiederfinden.sql` | Überschriebenen Abfragetext des Datenversands (T499ISEL7.LSQL) wiederfinden | SELECT (legt Hilfstabelle `TMP_…` an) |
 | `userexit_analyse.sql` | User-Exits (SHC471U/`T471UEXIT`) lesen, Aufrufstelle im Package-Quelltext finden, Datenprüfung | SELECT |
+| `kbs_rueckstand_nicht_bestellbar_analyse.sql` | Artikel nicht auftragsbezogen bestellbar / fehlt im Bestellvorschlag („Keine weiteren Sätze zum Auflösen“): Rückstände, Lagerstamm, offene Bestellungen, KBS | SELECT |
 | `hs_blechchargen_abgleich_logical.sql` | Blech-Chargen mit Bestand in SHCWare ohne aktives Blech in LogiCAL, HS | SELECT |
 | `hs_blechchargen_ausbuchliste_kunde.sql` | Kundenliste der auszubuchenden Blech-Chargen, HS | SELECT |
 | `hs_blechchargen_man_ausbuchen.sql` | Von Hand eingebuchte Blech-Chargen (MAN) ausbuchen, HS | DML |
