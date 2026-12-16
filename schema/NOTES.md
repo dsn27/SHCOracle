@@ -203,6 +203,7 @@ je Mandant ein Schema.
       „Offen“ = `T146BEP.STAT` nicht `E`/`L` (Annahme). Welche Position nicht im `BEME` zählt (5 ↔ 6) und der
       Wert von `BE_VORSCHLAG` sind nicht geklärt.
     - Vorgehen für solche Anfragen: `queries/kbs_rueckstand_nicht_bestellbar_analyse.sql`.
+    - **Abgeschlossen 2026-12-16:** Kunde mit der Erklärung zufrieden; keine Änderung an Daten oder Einstellungen.
   - Join Rückstand → Bestellung (an 1 Zeile bestätigt): `T141BEK` über `MANR, BENR`; `T146BEP` über
     `MANR, BENR, PONR = T088RUE.BPOS`. Rückbezug stimmt: `T146BEP.AINR/APOS` = `T088RUE.AINR/AUFPOS`.
   - Artikelstamm war unauffällig (`BEWC = 'B'`, `FRN8` Einkaufssperre 0, Lieferant gefüllt) – erst Rückstände

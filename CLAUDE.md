@@ -83,6 +83,10 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
 - **User-Exits** (Programm SHC471U): Tabelle `T471UEXIT` (PL/SQL je Exit, ohne `MANR`), Code greift auf
   Package-Variablen wie `shc_ab001.row_t081auk` zu; der Package-Quelltext ist über `ALL_SOURCE` lesbar.
   Vorgehen in `queries/userexit_analyse.sql`, Details in `NOTES.md`, Abschnitt „User-Exits“.
+- **Auftragsbezogen bestellen / Bestellvorschlag:** Rückstände in `T088RUE`; `BENR = -2` heißt „genug bestellt“
+  (`T075LAG.BEME − RUME − Positionsrückstand > 0`), dann kein Vorschlagssatz und Meldung „Keine weiteren Sätze zum
+  Auflösen vorhanden“. Diagnose: `queries/kbs_rueckstand_nicht_bestellbar_analyse.sql`, Logik und Ausnahmen
+  (u.a. Konstante `BE_VORSCHLAG`) in `NOTES.md`, Abschnitt „Auf eigener DB bestätigt“.
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine
   Originale/Kundendaten ins Repo.
 - Der Oracle-Discoverer-Katalog (`EUL4_*`) enthält nur die aus den FKs generierten Joins –
