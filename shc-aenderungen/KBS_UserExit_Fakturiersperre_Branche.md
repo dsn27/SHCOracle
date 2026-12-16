@@ -3,7 +3,7 @@
 Stand: 2026-12-16 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
 Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
 
-**Status: eingebaut und getestet am 16.12.2026** (Einbaufassung unten; Test gemeinsam mit dem Kunden, laut
+**Status: eingebaut und getestet am 16.12.2026** (Einbaufassung unten; Test gemeinsam mit Mario Krancher (KBS), laut
 M. Metzler erfolgreich – welche Einzelfälle der Tabelle unten geprüft wurden, ist nicht festgehalten).
 Aktiv für alle Benutzer und alle Auftragsarten, Branchen 22, 43, 59, 64, 69, nur Fakturiersperre.
 Aufwand 3 Std. × 112,50 EUR = 337,50 EUR, gilt als genehmigt, solange Herr Schmitt nichts anderes sagt.

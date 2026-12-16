@@ -219,7 +219,7 @@ je Mandant ein Schema.
   (Anfuhrkosten-Automatik also nicht aktiv).
 - **Anfrage KBS 2026-12-11** (Fakturiersperre je Branche): Lösung = Zusatzblock im Exit
   `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
-  setzt. **Eingebaut und mit dem Kunden getestet am 2026-12-16** (laut Benutzer erfolgreich): Branchen
+  setzt. **Eingebaut und mit Mario Krancher (KBS) getestet am 2026-12-16** (laut Benutzer erfolgreich): Branchen
   22/43/59/64/69 (282 Kunden; 23 gestrichen), nur Fakturiersperre, alle Benutzer und Auftragsarten.
   Damit bestätigt: Zuweisung an `shc_ab001.row_t081auk`/`row_t082auli` im Exit `LOADAUFTRAGDEFAULTS` wirkt,
   Zugriff auf `shc_ab001.row_t056ad` funktioniert. Nicht festgehalten: Verhalten beim Wandeln.
