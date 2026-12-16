@@ -6,7 +6,8 @@
 -- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema BS): alle Packages vorhanden und VALID,
 --           Ergebnis in schema/NOTES.md. Schritt 2 am 2026-12-16 ausgeführt: nichts "wrapped", alle neun Packages
 --           lesbar. Schritt 4 (Spezifikationen) und 4b (Body SHC_LVS_IN) am 2026-12-16 ausgeführt
---           und gelesen. Übrige Schritte (4a, 4a2, 4c, 3, 5-11) ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
+--           und gelesen. Schritt 4a am 2026-12-16 ausgeführt (T000MOD leer, T000SER 25 Module unter
+--           Betrieb 30, nichts zu LVS/Einkauf/HTTP). Übrige Schritte (4a2, 4c, 3, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -66,19 +67,13 @@ select nvl(m.modul, s.modul) as modul,
     on s.modul = m.modul
  order by 1, 4;
 
--- 4a2) Wo prüft der Quelltext die Registrierung? (Fundstellen in den Packages, die wir nutzen wollen)
+-- 4a2) Wo liest der Quelltext die Modul-Registrierung? Findet die Prüffunktion (alle Packages des Schemas).
+--      Danach mit dem Funktionsnamen nach Aufrufen in SHC_UTL_HTTP, SHC_EK001%, SHC_EK010%, SHC_LVS% suchen.
 select name, type, line, text
   from all_source
  where owner = user
-   and (   name like 'SHC_LVS%'
-        or name like 'SHC_EK001%'
-        or name like 'SHC_EK010%'
-        or name = 'SHC_UTL_HTTP')
    and (   upper(text) like '%T000SER%'
-        or upper(text) like '%T000MOD%'
-        or upper(text) like '%T000REG%'
-        or upper(text) like '%LIZENZ%'
-        or upper(text) like '%REGISTRIER%')
+        or upper(text) like '%T000MOD%')
  order by name, type, line;
 
 -- 4b) Body von SHC_LVS_IN komplett (als CSV exportieren): wie legt pAnlageBestellungSHC die Bestellung an,

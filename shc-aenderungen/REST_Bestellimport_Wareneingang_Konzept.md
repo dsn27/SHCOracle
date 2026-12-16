@@ -31,6 +31,10 @@ aufrufen lassen – wir brauchen die LVS-Schnittstelle nicht. Die Standardroutin
 ohnehin nicht passen: Sie übergibt nur Artikel und Menge (kein Preis, kein Termin, keine Fremdnummer) und
 parkt die Bestellung zur Nacharbeit. **Empfehlung: Weg B2 – eigenes Package direkt auf den Basis-Packages.**
 Ein Lizenzhinweis steht weder in den Spezifikationen noch im Body von `SHC_LVS_IN`.
+**Lizenztabellen BS (16.12.2026):** 25 registrierte Module (`T000SER`, alle unter Betrieb 30), darunter keines
+für LVS, Einkauf oder HTTP/REST. Der Einkauf gehört damit offenbar zum Grundumfang; für die LVS-Schnittstelle hat
+BS keine Registrierung – ein weiterer Grund, sie nicht zu verwenden. Die Liste der registrierpflichtigen Module
+(`T000MOD`) ist leer, ob `SHC_UTL_HTTP` an ein Modul gebunden ist, klärt die Quelltextsuche (Prüfschritt 4a2).
 **Updates (M. Metzler, 16.12.2026):** Eigene Packages bleiben bei SHCWare-Updates erhalten. SHC garantiert nicht,
 dass ihre Packages unverändert bleiben – das wird in Kauf genommen. Folge: nach jedem Update prüfen, ob das
 eigene Package noch `VALID` ist, und einen Testlauf (eine Bestellung, ein Wareneingang) machen.

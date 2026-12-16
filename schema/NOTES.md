@@ -361,7 +361,13 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   (`MODUL`, `BEZEICHNUNG`), `T000SER` = Seriennummer je `BETRIEB`/`MODUL` („ein Modul ist nur in Verbindung mit einer
   Registriernummer gültig“), `T000REG` = Registrierung je `BETRIEB`/`APPLIKATION` (Anzahl Benutzer/Betriebe/Lager,
   `GUELTIGBIS`). `REGCODE` und `SERIAL` sind Lizenzschlüssel → nie abfragen/ins Repo. Web-Apps: `AP000LIZENZ`.
-  In den Spezifikationen von `SHC_UTL_HTTP`, `SHC_LVS_IN`, `SHC_LVS_AUFGABEN` steht kein Lizenzhinweis (Body ungeprüft).
+  In den Spezifikationen von `SHC_UTL_HTTP`, `SHC_LVS_IN`, `SHC_LVS_AUFGABEN` steht kein Lizenzhinweis.
+  **BS geprüft 2026-12-16:** `T000MOD` ist **leer** (keine Liste der registrierpflichtigen Module in der DB);
+  `T000SER` hat 25 Module, alle unter `BETRIEB = 30` (keins unter 70): APP-AD05, ARS-X, CTI, DAT, DATAEXPORT, DNL,
+  EDI-KR, FEK, IANA, KIBES, LOGICAL, ONLK, SER, SHC-TOOL, SMDE, STL-A, STL-C, VINFO, VOB, WAB, WLN,
+  XRECHNUNG-BASIS, XRECHNUNG-BASIS_EXT-V2, XRECHNUNG-BASIS_EXT-V3, ZUGFERD-V2. Kein Modul für LVS, Einkauf oder
+  HTTP/REST → Einkauf ist offenbar Grundumfang; für LVS hat BS keine Registrierung. Wo und mit welchen Modulnamen
+  der Code prüft, ist noch offen (Suche nach `T000SER` in `ALL_SOURCE`).
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.
