@@ -218,7 +218,7 @@ je Mandant ein Schema.
   (Anfuhrkosten-Automatik also nicht aktiv).
 - **Anfrage KBS 2026-12-11** (Fakturiersperre je Branche): Lösung = Zusatzblock im Exit
   `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
-  setzt. Stand 2026-12-15: Entwurf fertig (inkl. Freigabesperre), noch **nicht** eingetragen/getestet; Aufwand 3 Std.
+  setzt. Stand 2026-12-16: Entwurf fertig (nur Fakturiersperre), noch **nicht** eingetragen/getestet; Aufwand 3 Std.
   gilt als genehmigt; Einbau/Test 2026-12-16 mit dem Kunden; **Branche 23 am 16.12. gestrichen** → Liste
   22/43/59/64/69 (282 Kunden); offen: Auftragsarten, Wandeln.
   Code, Einbau, Testfälle: `shc-aenderungen/KBS_UserExit_Fakturiersperre_Branche.md`.
@@ -228,7 +228,7 @@ je Mandant ein Schema.
   Geprüft wird sie in `SHC_PRUEFUNGEN` (`PruefFreigabesperre`, Prüfmodi 94/98; `FehlerAus` macht daraus je
   Einstellung Fehler 2000–2999 oder Hinweis 3000–3999); gesetzt außerdem beim Wandeln (`SHC_AB001` Z. 23457)
   und von der Schnittstelle `SHC_ASSTEC`. Feldzugriffe der Maske laufen über `SHC_AB001_I.Set_/Get_t081auk_<spalte>`.
-  KBS möchte sie seit 2026-12-15 zusätzlich zur Fakturiersperre gesetzt haben.
+  KBS wollte sie am 2026-12-15 zusätzlich zur Fakturiersperre, hat das am 16.12. wieder gestrichen.
 - **Maskenfelder ↔ Spalten:** Die Feldhilfe (F1) nennt Programm und Feld als `<Tabelle>_<Spalte>`, z.B.
   SHC056K „Branche“ = `T056ADK_KDSTAT`, AB001K „Fakturiersperre“ = `T081AUK_KZPORTO` → schnellster Weg von der
   Maske zur Spalte.

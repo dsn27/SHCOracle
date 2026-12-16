@@ -1,4 +1,4 @@
-# User-Exit KBS: Fakturier- und Freigabesperre für Kunden bestimmter Branchen
+# User-Exit KBS: Fakturiersperre für Kunden bestimmter Branchen
 
 Stand: 2026-12-15 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
 Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
@@ -20,7 +20,8 @@ Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
 (Auftragsarten) nicht und enthält keine Freigabe der Aufwandsschätzung.
 
 **Nachtrag (16.12.2026, über M. Metzler):** Branche **23** entfällt. Gültige Liste: **22, 43, 59, 64, 69**
-(282 Kunden, Stand 15.12.2026).
+(282 Kunden, Stand 15.12.2026). Die **Freigabesperre wird doch nicht gebraucht** – es bleibt bei der
+Fakturiersperre allein.
 
 ## Analyse
 
@@ -38,7 +39,9 @@ Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
   Die Sperre `1` wird heute schon von Hand gesetzt (55 Aufträge in 12 Monaten). Wert `2` (Anfuhrkosten-Automatik,
   Z. 16919) kommt nicht vor.
 
-### Freigabesperre (Nachtrag 15.12.2026) – aus Spaltenkommentar und Quelltext, noch nicht mit Daten geprüft
+### Freigabesperre – am 16.12.2026 wieder gestrichen, Analyse bleibt als Wissen stehen
+
+Aus Spaltenkommentar und Quelltext, nicht mit Daten geprüft, nicht eingebaut.
 
 - Feld „Freigabesperre“ = `T081AUK.ANTX` (`J` = Lieferungen des Auftrags dürfen nicht freigegeben werden, solange
   die Sperre aktiv ist); „Grund“ = `T081AUK.FRA5` (Textschlüssel).
@@ -80,7 +83,7 @@ Declare
 End;
 ```
 
-Neuer Inhalt (bestehender `RR`-Block unverändert, zweiter Block neu):
+Neuer Inhalt (bestehender `RR`-Block unverändert, zweiter Block neu) – **Einbaufassung vom 16.12.2026**:
 
 ```sql
 Declare
@@ -91,8 +94,8 @@ Begin
     shc_ab001.row_t081auk.vang := null;
   end if;
 
-  -- <Kürzel> <Datum>: Fakturiersperre fuer Kunden der Branchen 22, 43, 59, 64, 69 (Anfrage KBS 11.12.2026)
-  -- Nur wenn noch keine Sperre/Porto-Regel aus dem Kundenstamm (T056AD.FAKTSP) vorbelegt ist.
+  /* 16.12.2026: Fakturiersperre fuer Kunden der Branchen 22, 43, 59, 64, 69 (Anfrage KBS).
+     Nur wenn noch keine Sperre/Porto-Regel aus dem Kundenstamm (T056AD.FAKTSP) vorbelegt ist. */
   if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '43', '59', '64', '69')
      and nvl(shc_ab001.row_t081auk.kzporto, 0) = 0 then
     shc_ab001.row_t081auk.kzporto  := 1;
@@ -101,7 +104,7 @@ Begin
 End;
 ```
 
-Mit Freigabesperre (Nachtrag 15.12.2026) – **diese Fassung wird am 16.12.2026 eingebaut**:
+Variante mit Freigabesperre (Nachtrag 15.12.2026) – **verworfen am 16.12.2026, nicht einbauen**:
 
 ```sql
 Declare
@@ -151,7 +154,6 @@ Rückbau: alten Code aus der Sicherung bzw. von oben wieder eintragen.
 | 7 | Neuer Auftrag `RR` | Versandart/Tour/Versandanschrift weiterhin leer (alter Block) |
 | 8 | Auftrag mit Sperre 1 bis Status 4 führen | geht nicht in die Fakturierung; nach Aufheben normal |
 | 9 | Importierter Auftrag (EDI/Webshop), Kunde Branche 43 | Fakturiersperre = 1 |
-| 10 | Wie 1/2/4/8 für die Freigabesperre | Freigabesperre gesetzt bei Branche 43, sonst leer; Freigabe erst nach Aufheben möglich (Fehler, nicht nur Hinweis); bleibt nach Aufheben leer |
 
 Kontrolle nach dem Test (ungeprüft; Join Kopf ↔ Lieferscheinkopf über `MANR, AINR`):
 
