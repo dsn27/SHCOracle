@@ -285,6 +285,12 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   komplette LVS-Schnittstelle (`SHC_LVS`, `_IN`, `_OUT`, `_AUFGABEN`, `_UTIL`, Adapter `_CIM`, `_DIWA`, `_EUP`,
   `_FEHR`, `_GEBHARDT`, `_KARDEX`, `_KASTO`, `_MARC`, `_SUP`). **Nicht** vorhanden: `SHC043` (gibt es nur in `HS`?),
   kein Objekt mit `BEVO` im Namen.
+- **Quelltext lesbar** (Zeilen 1–3 aus `ALL_SOURCE`, 2026-12-16, nichts `wrapped`): `SHC_UTL_HTTP`, `SHC_EK001`,
+  `SHC_EK001_I`, `SHC_EK001V`, `SHC_EK010`, `SHC_EK010_3`, `SHC_LVS_IN`, `SHC_LVS_AUFGABEN`, `SHC027` (Spec und Body).
+  `SHC_EK001` hat öffentliche Rowtype-Variablen (Spec Z. 3), `SHC027` `Row_T623Kopf`, `SHC_EK010` `rowT007Sac`.
+  `SHC_UTL_HTTP` definiert die `T401HTTPREC.PROCESS_STATE`-Werte als Konstanten `gcRecState_…` (z.B.
+  `ErrorUrlParameter = -2`). `SHC_LVS_IN` = „Eingliederung der Daten, die über die allgemeine LVS-Schnittstelle an
+  SHC übergeben werden“, `SHC_LVS_AUFGABEN` = „alle Prozess-Funktionen (= Aufgaben)“ der LVS-Schnittstelle.
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.

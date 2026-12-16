@@ -87,6 +87,9 @@ zu beschreiben.
 - Es gibt „User-Hooks“ (`UH_…`, z.B. `UH_T141BEK_LVS_001`, `UH_SHC_EK010_3_001`) als zweiten Erweiterungsweg
   neben den User-Exits.
 - `SHC043` (LogiCAL-Import) gibt es in diesem Schema nicht; als Vorbild bleibt `SHC027`.
+- Prüfschritt 2: Der **Quelltext aller neun geprüften Packages ist lesbar** (nicht verschlüsselt), darunter
+  `SHC_EK001`, `SHC_EK010`, `SHC_LVS_IN`, `SHC_UTL_HTTP`. Der Aufruf für „Bestellung anlegen“ und „Wareneingang
+  verbuchen“ lässt sich also aus dem Code herleiten.
 
 ## 4. Lösungswege
 

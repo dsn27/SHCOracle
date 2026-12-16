@@ -4,7 +4,8 @@
 -- Mandant:  BS (B. Schmitt, MANR 30 und 70; Artikelstamm unter 30). Ohne Schema-Präfix – im Schema BS anmelden. Abfragen auf ALL_OBJECTS/
 --           ALL_SOURCE filtern mit owner = user (= angemeldetes Schema).
 -- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema BS angenommen, noch zu bestätigen): alle Packages vorhanden und VALID,
---           Ergebnis in schema/NOTES.md. Schritte 2-11 ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
+--           Ergebnis in schema/NOTES.md. Schritt 2 am 2026-12-16 ausgeführt: nichts "wrapped", alle neun Packages
+--           lesbar. Schritte 3-11 ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -43,13 +44,14 @@ select manr, sart, baseurl, wuser, walletpath, proxy, wsart, access_token_expira
   from t611wsdl
  order by manr, sart;
 
--- 4) Schnittstelle von SHC_UTL_HTTP (Spezifikation komplett; als CSV exportieren)
-select line, text
+-- 4) Spezifikationen komplett (als CSV exportieren): HTTP-Package und LVS-Eingang/-Aufgaben
+--    (SHC_LVS_IN und SHC_LVS_AUFGABEN haben Doku-Kommentare /** ... */ im Kopf).
+select name, line, text
   from all_source
  where owner = user
-   and name = 'SHC_UTL_HTTP'
+   and name in ('SHC_UTL_HTTP', 'SHC_LVS_IN', 'SHC_LVS_AUFGABEN')
    and type = 'PACKAGE'
- order by line;
+ order by name, line;
 
 -- 5) Oracle-Version (JSON_TABLE gibt es ab 12.1.0.2)
 select banner from v$version;
