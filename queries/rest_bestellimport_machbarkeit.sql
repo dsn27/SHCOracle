@@ -18,8 +18,10 @@
 --           Schritt 4d am 2026-12-16 ausgeführt und gelesen (Signaturen Wareneingang).
 --           Schritt 4e am 2026-12-16 ausgeführt und gelesen (Body SHC_EK010_3: Modi, Prüfungen, WE_Direkt).
 --           Schritt 11 am 2026-12-16 ausgeführt (nur DMS_ZWANG für Betrieb 30 und EK010NAVI gesetzt).
---           Schritt 12 am 2026-12-16 ausgeführt (Betrieb 30: 76 % der Lieferscheine mit DMS-Code, Betrieb 70: keiner). Arbeitsstand jetzt:
---           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9, 10) ENTWURF. Schritt für Schritt,
+--           Schritt 12 am 2026-12-16 ausgeführt (Betrieb 30: 76 % der Lieferscheine mit DMS-Code, Betrieb 70: keiner).
+--           Schritt 9 am 2026-12-16 ausgeführt (keine Kabel-/Chargenartikel; GEKZ = 3 bei 36 % der Positionen in
+--           Betrieb 30 -> Seriennummernpflicht). Arbeitsstand jetzt:
+--           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 10) ENTWURF, für die Entscheidung nicht mehr nötig. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 

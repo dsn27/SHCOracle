@@ -95,7 +95,8 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
   sich als `BS` an; Aufrufmuster aus `SHC_LVS_IN` und Felder/Setter aus `SHC_EK001_I` in `NOTES.md` –
   noch nicht selbst ausgeführt; Entwurf Zwischentabellen/Package in Abschnitt 8 des Konzepts; **BS hat weder
   Testdatenbank noch Testschema** → stufenweiser Test im Echtsystem, Abschnitt 8.5; Ergebnis der Machbarkeitsprüfung
-  in Abschnitt 2).
+  in Abschnitt 2; Fragenkatalog für den Kunden in `shc-aenderungen/REST_Bestellimport_Fragen_an_Kunden.md` –
+  Prüfung am Quelltext abgeschlossen, wartet auf Kundenantworten).
 - **Eigene Datenbankobjekte** (Tabellen, Packages, Sequenzen) beginnen mit **`HCC_`** (Vorgabe 2026-12-16), z.B.
   `HCC_REST_BESTELLUNG`, `HCC_REST_IMPORT`. Sie bleiben bei SHCWare-Updates erhalten.
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine

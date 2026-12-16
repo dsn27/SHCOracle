@@ -68,8 +68,11 @@ stufenweise Test (Abschnitt 8.5).
 **Einschränkungen und Risiken, die bleiben:**
 1. **Kein Testsystem** (weder Testdatenbank noch Testschema) → Test nur stufenweise im Echtsystem mit
    Testlieferant/Testartikel (8.5).
-2. **Sonderartikel** (Seriennummer, Charge, Kabel-/Stahllängen) und Positionen mit Wareneingangssperre lehnt die
-   Buchung ab → bleiben für die Handbuchung in EK010 stehen.
+2. **Seriennummern-Artikel:** In Betrieb 30 tragen 36 % der Zugangspositionen der Bestellart `B` das
+   Gerätekennzeichen 3 (3.508 von 9.769 in 12 Monaten, in gut der Hälfte der Bestellungen); Betrieb 70: 6 %.
+   Für sie verlangt die Buchung je Stück eine Seriennummer. Liefert die API keine Seriennummern, bleibt in
+   Betrieb 30 ein großer Teil der Wareneingänge Handarbeit (Frage 12). Kabel-, Chargen- und Stahlartikel
+   kommen im Zugang bei BS nicht vor. Positionen mit Wareneingangssperre bleiben ebenfalls stehen.
 3. **Lieferschein-Archiv in Betrieb 30:** drei Viertel der Wareneingänge tragen heute einen DMS-Barcode; die
    automatische Buchung hat ihn nur, wenn die API ihn liefert (Frage 11).
 4. **Abhängigkeit von SHC-Packages:** können sich mit einem Update ändern (akzeptiert) → nach jedem Update prüfen.
@@ -334,6 +337,9 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 11. **Lieferschein-Archiv (Betrieb 30):** Im Wareneingang ist dort ein DMS-Code (Barcode, Format
     `[BSM-]9999[-]99999999`) Pflicht. Liefert die API einen solchen Code, wird der Lieferschein weiter von Hand
     gescannt und nachträglich zugeordnet, oder darf die automatische Zubuchung ohne Archivbezug laufen?
+12. **Seriennummern:** Gut ein Drittel der Wareneingangspositionen in Betrieb 30 sind Geräte, für die SHCWare je
+    Stück eine Seriennummer verlangt. Liefert die API die Seriennummern mit der Liefermeldung? Wenn nicht: Sollen
+    solche Positionen von Hand gebucht werden, oder nur der Rest der Lieferung automatisch?
 
 ## 7. Nächste Schritte
 
@@ -360,7 +366,8 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 | `HCC_REST_BESTELLUNG` | eine Zeile je Bestellung der API | `ID` (PK, Sequenz), `QUELLE_ID` (ID der API, **eindeutig**), `MANR`, `LANR`, `LIEFERANT_EXTERN`, `KRNR`, `BESTELLDATUM`, `LIEFERTERMIN`, `ROHDATEN` (CLOB, JSON wie empfangen), `STATUS`, `FEHLERTEXT`, `BENR`, `ANGELEGT_AM`, `VERARBEITET_AM`, `VERSUCHE`, `RUECKMELDUNG_AM` |
 | `HCC_REST_BESTELLPOS` | Positionen dazu | `ID`, `BESTELLUNG_ID` (FK), `QUELLE_POS_ID`, `ARTIKEL_EXTERN`, `ARNR`, `MENGE`, `MENGENEINHEIT`, `PREIS`, `PREISEINHEIT`, `LIEFERTERMIN`, `PONR`, `FEHLERTEXT` |
 | `HCC_REST_WARENEINGANG` | eine Zeile je gemeldeter Lieferung | `ID`, `QUELLE_ID` (**eindeutig**), `BESTELLUNG_ID` (FK), `LSNR`, `LSDAT`, `DMSCODE`, `ROHDATEN`, `STATUS`, `FEHLERTEXT`, `VORGANG` (`T625WEK`), Zeitstempel wie oben |
-| `HCC_REST_WARENEINGANGPOS` | gelieferte Mengen | `ID`, `WARENEINGANG_ID` (FK), `BESTELLPOS_ID` (FK), `MENGE`, `CHARGE`, `WEPONR`, `FEHLERTEXT` |
+| `HCC_REST_WARENEINGANGPOS` | gelieferte Mengen | `ID`, `WARENEINGANG_ID` (FK), `BESTELLPOS_ID` (FK), `MENGE`, `WEPONR`, `FEHLERTEXT` |
+| `HCC_REST_WE_SERIENNR` | Seriennummern je gelieferter Position (nur Geräte) | `WARENEINGANGPOS_ID` (FK), `SERNR` (40 Z.) |
 
 `STATUS` in beiden Kopftabellen: `0` neu · `1` in Arbeit · `2` erledigt · `9` Fehler (Nacharbeit nötig). Die
 Rückmeldung an die API hat ein eigenes Datum (`RUECKMELDUNG_AM`), damit „in SHCWare erledigt“ und „der API
@@ -405,6 +412,8 @@ dem Fehlertext. `bestellung_pruefen` ordnet nur zu und prüft (Probelauf), legt 
    Positionen über `SHC_EK010_3.Fill_T628Wepo(<Vorgang>, <BENR>)`. `VORGANG` sofort in die Zwischentabelle.
 4. Je gemeldeter Position die WE-Position suchen (`T628WEPO.BPONR` = `PONR` der Bestellposition) und
    `Teilmenge_Eintragen`. Mehr geliefert als offen → Fehler statt Buchung (Regel mit dem Kunden klären).
+   Bei Geräten (`T628WEPO.GEKZ = 3`) die gemeldeten Seriennummern in `T628SN` eintragen (so macht es
+   `SHC_LVS_IN`); Anzahl muss der Menge entsprechen, sonst Position mit Fehlertext auslassen.
    Nach jedem Aufruf `T628WEPO.TEILMENGE` nachlesen – die Funktion gibt auch bei einem internen Fehler `0` zurück.
 5. `Vorgang_Buchen(<Vorgang>, <Modus>)` in einem eigenen Block mit Fehlerbehandlung: Rückgabe leer = gebucht;
    Fehlertext oder Exception → `ROLLBACK`, eingetragene Teilmengen zurücksetzen, `STATUS = 9`. Die Prüfung
@@ -454,7 +463,8 @@ Package-Zustand zurück.
 
 ### 8.4 Noch offen für den Entwurf
 - Eingerichtete User-Exits/Hooks (`SHC_EK010_3.VALIDATEBUCHEN`, `uh_shc_ek010_3_001`).
-- Anteil der Sonderartikel an den Wareneingängen (Prüfschritt 9).
+- Antworten des Kunden (Fragenkatalog `REST_Bestellimport_Fragen_an_Kunden.md`), vor allem API-Beschreibung,
+  Auslöser der Zubuchung, Seriennummern und Lieferschein-Archiv.
 - Verhalten der Setter für Preis und Termin (Body `SHC_EK001_I`).
 - Testweg für den Prototyp, siehe 8.5.
 

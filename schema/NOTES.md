@@ -489,6 +489,17 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   Länge 10–17 Zeichen; Betrieb 70: 548 Lieferscheine, keiner mit Code. Rund 6.400 Lieferscheine im Jahr über
   beide Betriebe (ca. 25 je Arbeitstag) bei knapp 4.000 Lagerbestellungen → Teillieferungen sind normal.
   **Kein Testschema für BS** (2026-12-16): auch eine Schemakopie steht nicht zur Verfügung.
+- **Sonderartikel im Wareneingang bei BS** (`T147ZUG` ⋈ `T141BEK`, geprüft 2026-12-16, Zugangspositionen der
+  letzten 12 Monate): `ARTZUG` überall leer (alles über den normalen Wareneingang EK010), `KATR` leer bzw. `0`
+  (**keine Kabel-/Chargenartikel** im Zugang). Kritisch ist nur **`GEKZ = 3`** (Gerät mit Gerätekartei):
+  Betrieb 30, Bestellart `B`: 3.508 von 9.769 Zugangspositionen (36 %) in 1.776 Bestellungen; `BI` 341 von
+  1.972; Betrieb 70, `B`: 66 von 1.044 (6 %) in 52 Bestellungen. `GEKZ = 1` kommt praktisch nicht vor (5 Positionen).
+  `Pruefen_ob_gebucht_werden_kann` verlangt bei `GEKZ = 3` und Menge > 0, dass in **`T628SN`** (`VORGANG, PONR,
+  SERNR`) genau so viele Seriennummern stehen wie die Liefermenge – sonst „Seriennummern nicht zugeordnet“.
+  `GEKZ` der WE-Position kommt aus `T146BEP.GEKZ`; es wird geleert bei Bestellart mit `PA02 ≠ 0` (keine
+  Lagerfortschreibung), `PA32` in (1, 2), Wertgutschrift (`T141BEK.WERTKZ = J`), Status `B`/`G` (Retoure) und auf
+  `0` gesetzt bei Auftragsbezug, wenn die Auftragsart `PA02 = 0` hat. `SHC_LVS_IN` schreibt gemeldete
+  Seriennummern per `INSERT` in `T628SN` (Z. 4704).
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**. Eigene Tabellen und Packages beginnen mit
