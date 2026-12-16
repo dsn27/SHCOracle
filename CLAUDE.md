@@ -91,7 +91,8 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
   `T130BEVO_EXTERN`, Wareneingang `T625WEK`/`T628WEPO`; Konzept in
   `shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Prüfschritte in
   `queries/rest_bestellimport_machbarkeit.sql` (**Vorgabe: keine lizenzpflichtigen Module.** Arbeitsstand: C#-Dienst für REST-Abruf + eigenes Package direkt auf
-  `SHC_EK001`/`SHC_EK010_x`; HTTPS aus der DB bei BS nicht eingerichtet; Aufrufmuster aus `SHC_LVS_IN` in `NOTES.md` –
+  `SHC_EK001`/`SHC_EK010_x`; HTTPS aus der DB bei BS nicht eingerichtet; Dienst läuft auf eigenem Windows-Server und meldet
+  sich als `BS` an; Aufrufmuster aus `SHC_LVS_IN` und Felder/Setter aus `SHC_EK001_I` in `NOTES.md` –
   noch nicht selbst ausgeführt).
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine
   Originale/Kundendaten ins Repo.

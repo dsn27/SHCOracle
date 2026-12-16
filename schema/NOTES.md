@@ -354,6 +354,43 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     Nullmengen werden nicht gebucht.
   - Fehlerprotokoll in SHC-Code: `shc_utl_logging.pDbLog_PlsqlException`; Artikel-Betrieb: `shc_util.Get_BetArt(MANR)`.
   - **Kein Lizenzhinweis** im Body von `SHC_LVS_IN` (Suche nach `T000…`, Lizenz, Registrier, Serial ohne Treffer).
+- **`SHC_EK001` / `SHC_EK001_I` – Spezifikationen gelesen (BS, 2026-12-16, 1.642 bzw. 1.288 Zeilen):**
+  - `SHC_EK001` hält den **ganzen Bearbeitungsstand in öffentlichen Package-Variablen** (`row_t141bek`,
+    `row_t141bek_zusi`, `row_t146bep`, `row_t146bep_zusi`, dazu Lieferant, Artikel, Lager, Bestellart, je eine
+    `_old`-Kopie) → gilt je Datenbanksitzung; eine Bestellung muss in **einer** Sitzung in einem Zug bearbeitet werden.
+  - Kernroutinen laut Kommentar: `InitBestellung(inBetrieb, inLager, inLieferant, inBart, inBestellung default 0,
+    inBlas, inRecnum)` – ohne Bestellart wird die Standard-Bestellart genommen, mit gültiger Bestellnummer wird die
+    Bestellung **geladen** (Lieferant/Bestellart dann egal); `InitPosition(inBetrieb, inBestellung, inPosition
+    default 0, inArtikel, inRecnum)` – Positionsnummer ≠ 0 lädt die Position, sonst neue Position zum Artikel;
+    `SaveKopf`, `SavePosition`, `SavePositionsZusatz`, `AbschlussBestellung`, `ResetBestellung`, `ResetPosition`.
+    Rückgabe überall `0` = fehlerfrei, sonst Fehlernummer (Protokoll in `T305LOG`); Text dazu:
+    `GetErrorMessage(<Nr>)`.
+  - Prüfroutinen, die man vorab aufrufen kann: `Pruef_Lieferant(manr, krnr)`, `Pruef_Bart(manr, bart)`,
+    `Pruef_artikel(arnr)`, `pruef_vpe(<Menge in out>)` (Verpackungseinheit), `CheckBart(…)` (Bestellart für
+    Sachbearbeiter/Lager/Lieferant zugelassen: `T417ASAC`, `T418ALAG`, `T419AKUN`, `T420ASEL`),
+    `CheckLieferantBart`, `pruef_bestellsperre(manr, krnr, lanr, sac)`, `bestellung_pruefen(manr, benr)` (Text).
+  - Weitere: `LockBestellung`/`UnlockBestellung`/`BestellungIsLocked`, `Loesch_position`, `Loesch_Bestellung`,
+    `CopyBestellung`, `bestellung_parken(<Grund>)`/`bestellung_entparken(manr, benr)`, `GetLastPosition`,
+    `get_bestellwert`, Liefertermin-Umwandlung `CONVERT_LTER(<Datum>, <Art>)` und `LTER(<in out>)`,
+    Ausgabe `PruefBestellweg`, `Ausgabe`, `VerarbeiteAusgabe(manr, lanr, sac, benr, inDruckKz, inElektKz, Drucker,
+    Abrufe)`, `Ausgabe_Per_Edifact`/`_Kollege`/`_Url`.
+  - **`SHC_EK001_I`** = ein Setter-/Getter-Paar je Feld (950 Routinen): `Set_<Tabelle>_<Spalte>` als Funktion
+    `(inValue in out, outMessage out varchar2) return boolean` und gleichnamig als Prozedur `(inValue in out)`.
+    **`in out`** → es muss eine Variable übergeben werden, kein fester Wert. Setter gibt es für praktisch alle
+    Spalten von `T141BEK`, `T141BEK_ZUSI`, `T146BEP`, `T146BEP_ZUSI`, außerdem `Set_t141bek_Row`/`Set_t146bep_Row`
+    (ganze Zeile). Ob ein Setter nur zuweist oder auch prüft/nachrechnet (z.B. Preis → Preiskennzeichen), steht
+    im Body – **noch ungeprüft**.
+  - Für einen Import wichtige Felder mit Setter: Kopf `LTER` (Liefertermin, `VARCHAR2(6)`), `BDAT`, `KZBW`
+    (Bestellweg), `EKSAC`, `ABNR`/`ABDAT` (Auftragsbestätigung), `ANGNR` (Bezug Lieferantenangebot, 55 Z.),
+    `BANG` (Bestellangaben, 60 Z.), `LIBN`/`LIBE`; Position `BEME`, `BREKP` (Brutto-EK), `EINPR`, `REPPR`,
+    `PREIEK`, `PRKZ` (`M` = manueller Bruttopreis, `S` = Sonder-Nettopreis), `LTER`, `ARLI` (Artikelnr. beim
+    Lieferanten), `LAGO`, `AINR`/`APOS` (Auftragsbezug).
+  - **Fremdschlüssel einer Schnittstelle:** `T141BEK_ZUSI.S_ART` (Schnittstellenart, 10 Z.), `S_REF`
+    (Referenz-/Aufgabennummer, 20 Z.), `S_STATUS` (10 Z.) und dieselben drei Felder in `T146BEP_ZUSI` – laut
+    Kommentar für „(LVS-)Schnittstellen“, mit Settern `Set_T141BEK_ZUSI_s_art/_s_ref/_s_status`. Naheliegender
+    Platz für die Bestell-ID der REST-API (Dublettenschutz, Rückverfolgung); ob die LVS-Trigger/-Hooks
+    (`UH_T141BEK_LVS_001`) auf `S_ART` reagieren, ist **ungeprüft**.
+  - Kein Lizenzhinweis in beiden Spezifikationen.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.

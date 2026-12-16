@@ -229,8 +229,40 @@ Vorteile: kein Oracle-Wallet, keine Netzwerkfreigabe der Datenbank, `SHC_UTL_HTT
 für den Abruf entfällt ganz), Anmeldung und JSON sind in C# einfacher, die Oracle-Version spielt dafür keine Rolle.
 Preis: ein weiteres Programm, das auf einem Server mit Internet- und Datenbankzugang laufen, überwacht und
 aktualisiert werden muss; Zugangsdaten für API und Datenbank liegen in dessen Konfiguration.
-Zu klären: Server/Betrieb des Dienstes, Datenbankbenutzer des Dienstes (Schema `BS` selbst oder eigener Benutzer
-mit Rechten auf Zwischentabellen und Package).
+
+**Betrieb des Dienstes (M. Metzler, 16.12.2026):** Der Dienst läuft auf einem **eigenen Windows-Server** (nicht auf
+dem Datenbankserver) und meldet sich als Datenbankbenutzer **`BS`** an. Folgen:
+- Als Schema-Eigentümer braucht der Dienst weder Synonyme noch Rechte; das eigene Package und die Zwischentabellen
+  liegen im Schema `BS`, alle SHC-Packages sind ohne Präfix erreichbar.
+- `BS` darf alles im Schema. Das Kennwort liegt damit auf einem zweiten Server → verschlüsselt ablegen (Windows
+  DPAPI bzw. geschützter Konfigurationsabschnitt, Dienstkonto mit Mindestrechten), nicht im Quelltext/Repo.
+  Spätere Härtung möglich: eigener Datenbankbenutzer nur mit `EXECUTE` auf das eigene Package und Rechten auf die
+  Zwischentabellen (das Package läuft mit den Rechten von `BS`).
+- Verbindung: Oracle-Treiber für .NET ohne Client-Installation (ODP.NET Managed), Freischaltung vom Dienst-Server
+  zum Listener der Datenbank (üblich Port 1521) und ins Internet zur API.
+- SHCWare kennt den Benutzer über den **Sachbearbeiter** (`SHC_Session.set_Sac`), nicht über den Datenbankbenutzer →
+  eigener Sachbearbeiter für die Schnittstelle (z.B. „REST“) in `T007SAC`, damit importierte Bestellungen und
+  Buchungen erkennbar sind.
+
+**Was sich an der Bestellung setzen lässt (Spezifikationen `SHC_EK001`/`SHC_EK001_I`, 16.12.2026):**
+`SHC_EK001_I` hat für praktisch jedes Feld von Bestellkopf und -position einen Setter. Für den Import reicht das:
+
+| Angabe aus der API | Feld in SHCWare | Bemerkung |
+|---|---|---|
+| Bestell-ID des fremden Systems | `T141BEK_ZUSI.S_REF` (20 Z.), Art in `S_ART` (10 Z.) | laut Kommentar für Schnittstellen gedacht; Wirkung von `S_ART` auf LVS-Hooks noch prüfen. Ausweich: `ANGNR` (55 Z.) oder `BANG` (60 Z.) |
+| Positions-ID | `T146BEP_ZUSI.S_REF` | |
+| Lieferant, Bestellart, Lager | Parameter von `InitBestellung` | Bestellart leer = Standard-Bestellart |
+| Artikel | Parameter von `InitPosition` | Zuordnung vorher im eigenen Package (eigene Nr., `ARLI`, EAN) |
+| Menge | `T146BEP.BEME` | Verpackungseinheit: `pruef_vpe` |
+| Preis | `BREKP` (Brutto-EK) + `PRKZ` (`M` manuell / `S` Sonder-Netto), ggf. `EINPR`, `REPPR`, `PREIEK` | Zusammenspiel mit der Preisfindung im Body prüfen |
+| Liefertermin | `T141BEK.LTER`, `T146BEP.LTER` (`VARCHAR2(6)`) | Format über `CONVERT_LTER`/`LTER` |
+| Bestelldatum, Bestellweg | `BDAT`, `KZBW` | |
+| Auftragsbestätigung | `ABNR`, `ABDAT` (Kopf und Position) | |
+
+Vorabprüfungen gibt es als eigene Funktionen (`Pruef_Lieferant`, `Pruef_Bart`, `Pruef_artikel`, `CheckBart`,
+`pruef_bestellsperre`), Fehlertexte über `GetErrorMessage`. Die Setter erwarten eine Variable (`in out`).
+Für Ausdruck/Versand gibt es `VerarbeiteAusgabe` – wird nicht gebraucht, wenn die Bestellung schon beim
+Lieferanten ist (Frage 4); dann Bestellart ohne Druck wählen.
 
 ### Nicht empfohlen
 Direktes `INSERT` in `T141BEK`/`T146BEP` (108 bzw. 83 Spalten, viele Folgetabellen) und erst recht in
@@ -276,3 +308,6 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 2. Parallel Anfrage an SHC (Weg A) und Fragen aus Abschnitt 6 an den Kunden.
 3. Aus dem Quelltext den Aufruf für „Bestellung anlegen“ und „Wareneingang verbuchen“ herleiten.
 4. Entscheidung Weg A/B/C, Aufwandsschätzung, dann Prototyp im Testsystem: eine Bestellung, ein Wareneingang.
+5. Stand 16.12.2026: Schritte 1 und 3 erledigt, Weg C gewählt. Offen: Bestellarten (`T015BART`), Sachbearbeiter
+   der Schnittstelle, Verhalten einzelner Setter (Body `SHC_EK001_I`), Signaturen `SHC_EK010_1`/`_3`, dann Entwurf
+   Zwischentabellen + Package-Schnittstelle.

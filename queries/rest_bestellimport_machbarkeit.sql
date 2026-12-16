@@ -11,7 +11,8 @@
 --           kein Treffer in HTTP-/EK-/LVS-Packages). Schritt 4a3 ausgeführt (kein Lizenzbezug in EK-/LVS-Packages, SHC_UTL_HTTP
 --           verweist 5x auf Modul DATAEXPORT). Schritt 4a4 ausgeführt (fRequest/fRequest_T611Wsdl ohne Lizenzbezug).
 --           Schritt 3 ausgeführt (nur apex.shcom.de, alle 15 Aufrufe ORA-28759).
---           Schritt 3b ausgeführt (T611WSDL bei BS leer). Arbeitsstand jetzt:
+--           Schritt 3b ausgeführt (T611WSDL bei BS leer). Spezifikationen SHC_EK001/SHC_EK001_I
+--           am 2026-12-16 gelesen (Setter für alle Kopf-/Positionsfelder, Fremdreferenz S_REF). Arbeitsstand jetzt:
 --           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
@@ -156,12 +157,19 @@ select name, type, referenced_name
    and type in ('PACKAGE BODY', 'PROCEDURE', 'FUNCTION', 'TRIGGER')
  order by referenced_name, name;
 
--- 8) Bestellarten: Druck (PA01), Lagerfortschreibung (PA02), Bestellnr.-Eingabe (PA07), WE direkt (PA30)
---    MANR anpassen.
-select manr, bart, txtba, pa01, pa02, pa03, pa06, pa07, pa30, pa50, erlt
-  from t015bart
- where manr = :manr
- order by bart;
+-- 8) Bestellarten: Druck (PA01), Lagerfortschreibung (PA02), intern (PA03), Geschäftsart (PA06),
+--    Bestellnr.-Eingabe (PA07), Retoure (PA15), Anfrage (PA24), WE direkt (PA30), Abruf (PA36),
+--    Rückstandszuteilung (PA41), Bestellweg (PA45), Nummernkreis (PA50). Alle Betriebe des Schemas.
+--    Spalte bestellungen_12m zeigt, welche Bestellarten wirklich benutzt werden.
+select b.manr, b.bart, b.txtba, b.erlt,
+       b.pa01, b.pa02, b.pa03, b.pa06, b.pa07, b.pa15, b.pa24, b.pa30, b.pa36, b.pa41, b.pa45, b.pa50,
+       (select count(*)
+          from t141bek k
+         where k.manr = b.manr
+           and k.bart = b.bart
+           and k.bdat >= add_months(trunc(sysdate), -12)) as bestellungen_12m
+  from t015bart b
+ order by b.manr, b.bart;
 
 -- 9) Mengengerüst und Sonderfälle der letzten 12 Monate: Zugänge je Bestellart, Zugangsart, Kabel/Charge
 --    (ARTZUG: leer = EK010E, 1 = EK009, 2 = UP147N; KATR 7 = Charge). MANR anpassen.
