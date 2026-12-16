@@ -188,7 +188,8 @@ je Mandant ein Schema.
   (Abbruch) bzw. `'TRUE'` (nur Hinweis). Weitere Helfer: `shc_current_sac`, `shc_session.get_betr`,
   `shc_util.get_parameter('<NAME>')`, Protokoll `shc_protokoll('UEX_PROT', '<Exit>', '<Text>', shc_session.get_betr, 0)`.
 - Bei KBS belegte Exits (11 Zeilen): `SHC_AB001.INITAUFTRAG`, `.LOADAUFTRAGDEFAULTS` (löscht bei `AART = 'RR'`
-  Versandart/Tour; läuft nach dem Laden der Kundenvorgaben, siehe unten), `.SAVEKOPF`, `.VALIDATE_KOPF`,
+  Versandart/Tour; seit 2026-12-16 zusätzlich Fakturiersperre je Branche; läuft nach dem Laden der
+  Kundenvorgaben, siehe unten), `.SAVEKOPF`, `.VALIDATE_KOPF`,
   `AB003.PRINT_AB` (Pentagast-XML), `SHC_EK001.SAVEKOPF`, `SHC_REPORT_DB.BUILD_10G_URL`, `SHC401EM.SET_VARIANTE`,
   `SHC690VVG.PRUEF_FERTIG`; leer: `AB003.ABSCHLUSS_AUFTRAG`, `SHC_AB001.SAVE_VALIDATE` (Code steht nur in `TEXT`).
 - **Quelltext lesbar** (nicht `wrapped`): `ALL_SOURCE`, Package `SHC_AB001` (Body ~38.000 Zeilen). Stichprobe über
@@ -218,9 +219,10 @@ je Mandant ein Schema.
   (Anfuhrkosten-Automatik also nicht aktiv).
 - **Anfrage KBS 2026-12-11** (Fakturiersperre je Branche): Lösung = Zusatzblock im Exit
   `SHC_AB001.LOADAUFTRAGDEFAULTS`, der bei `KDSTAT` in der Liste und `KZPORTO = 0` Kopf und Lieferscheinkopf auf 1
-  setzt. Stand 2026-12-16: Entwurf fertig (nur Fakturiersperre), noch **nicht** eingetragen/getestet; Aufwand 3 Std.
-  gilt als genehmigt; Einbau/Test 2026-12-16 mit dem Kunden; **Branche 23 am 16.12. gestrichen** → Liste
-  22/43/59/64/69 (282 Kunden); offen: Auftragsarten, Wandeln.
+  setzt. **Eingebaut und mit dem Kunden getestet am 2026-12-16** (laut Benutzer erfolgreich): Branchen
+  22/43/59/64/69 (282 Kunden; 23 gestrichen), nur Fakturiersperre, alle Benutzer und Auftragsarten.
+  Damit bestätigt: Zuweisung an `shc_ab001.row_t081auk`/`row_t082auli` im Exit `LOADAUFTRAGDEFAULTS` wirkt,
+  Zugriff auf `shc_ab001.row_t056ad` funktioniert. Nicht festgehalten: Verhalten beim Wandeln.
   Code, Einbau, Testfälle: `shc-aenderungen/KBS_UserExit_Fakturiersperre_Branche.md`.
 - **Freigabesperre** (AB001, Block „Änderungspositionen“): `T081AUK.ANTX` (`J` = Lieferungen dürfen nicht
   freigegeben werden), Grund = `T081AUK.FRA5` (Textschlüssel); Vorbelegung aus der Auftragsart

@@ -1,12 +1,12 @@
 # User-Exit KBS: Fakturiersperre für Kunden bestimmter Branchen
 
-Stand: 2026-12-15 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
+Stand: 2026-12-16 · Mandant KBS (Schema `SHC`, MANR 46) · Bezug: Programm SHC471U (Tabelle `T471UEXIT`),
 Exit `SHC_AB001.LOADAUFTRAGDEFAULTS`, Package `SHC_AB001` (Zeilenangaben: Package Body, Stand 15.12.2026)
 
-**Status: Entwurf – Einbau und Test am 16.12.2026 gemeinsam mit dem Kunden geplant, Ergebnis noch offen.**
-Analyse für beide Sperren abgeschlossen (15.12.2026). Aufwand 3 Std. × 112,50 EUR = 337,50 EUR gilt als genehmigt,
-solange Herr Schmitt nichts anderes sagt. Einbau **ohne** Beschränkung auf einen Sachbearbeiter (Entscheidung
-M. Metzler) und für alle Auftragsarten.
+**Status: eingebaut und getestet am 16.12.2026** (Einbaufassung unten; Test gemeinsam mit dem Kunden, laut
+M. Metzler erfolgreich – welche Einzelfälle der Tabelle unten geprüft wurden, ist nicht festgehalten).
+Aktiv für alle Benutzer und alle Auftragsarten, Branchen 22, 43, 59, 64, 69, nur Fakturiersperre.
+Aufwand 3 Std. × 112,50 EUR = 337,50 EUR, gilt als genehmigt, solange Herr Schmitt nichts anderes sagt.
 
 ## Anforderung (Mail M. Schmitt, 11.12.2026)
 
@@ -134,6 +134,9 @@ Varianten:
 
 ## Einbau
 
+Durchgeführt am 16.12.2026 über SHC471U. Vorgesehene Sicherung: `T471UEXIT_BAK_20261216` (ob angelegt, nicht
+bestätigt).
+
 1. Sicherung: `create table t471uexit_bak_<JJJJMMTT> as select * from t471uexit;`
 2. SHC471U → Exit `SHC_AB001.LOADAUFTRAGDEFAULTS` → Code ersetzen → „SQL prüfen“ → speichern
    (die Maske setzt `SAC`/`DATUM`; kein direktes `UPDATE` auf `T471UEXIT`).
@@ -143,11 +146,12 @@ Rückbau: alten Code aus der Sicherung bzw. von oben wieder eintragen.
 
 ## Test
 
+Test am 16.12.2026 laut M. Metzler erfolgreich; Ergebnisse je Fall nicht dokumentiert.
+
 | Nr. | Fall | Erwartung |
 |---|---|---|
 | 1 | Neuer Auftrag `LE`, Kunde Branche 43 (z. B. 29677), ohne Speichern | Fakturiersperre = 1 nach Eingabe der Kundennummer |
 | 2 | Neuer Auftrag, Kunde anderer Branche | Fakturiersperre = 0 |
-| 3 | Testphase: anderer Sachbearbeiter, Kunde Branche 43 | Fakturiersperre = 0 |
 | 4 | Auftrag speichern, Sperre aufheben, speichern, neu laden | bleibt 0 |
 | 5 | Kundenwechsel im Auftrag (gesperrte ↔ andere Branche) | Sperre folgt dem neuen Kunden |
 | 6 | Beleg wandeln (z. B. Angebot → Auftrag) | **offen** – zeigt, ob die Sperre vom Ursprungsbeleg mitkommt |
@@ -155,7 +159,7 @@ Rückbau: alten Code aus der Sicherung bzw. von oben wieder eintragen.
 | 8 | Auftrag mit Sperre 1 bis Status 4 führen | geht nicht in die Fakturierung; nach Aufheben normal |
 | 9 | Importierter Auftrag (EDI/Webshop), Kunde Branche 43 | Fakturiersperre = 1 |
 
-Kontrolle nach dem Test (ungeprüft; Join Kopf ↔ Lieferscheinkopf über `MANR, AINR`):
+Kontrolle der seit dem Einbau angelegten Aufträge (ungeprüft; Join Kopf ↔ Lieferscheinkopf über `MANR, AINR`):
 
 ```sql
 select k.ainr, k.adat, k.aart, k.stat, k.kdnr, a.kdstat,
@@ -173,11 +177,11 @@ select k.ainr, k.adat, k.aart, k.stat, k.kdnr, a.kdstat,
 
 ## Offene Punkte
 
-- Kunde: Gilt die Sperre für **alle Auftragsarten** oder nur bestimmte (z. B. `LE`)? Gutschriften (`G*`),
-  Reparaturen (`RR`), Angebote?
-- Wandeln: `LoadAuftragDefaults` wird dabei nicht aufgerufen (Kommentar Z. 23272) → Testfall 6.
+- Auftragsarten: Der Exit gilt für **alle** (auch Gutschriften `G*`, Reparaturen `RR`, Angebote). Vom Kunden
+  nicht ausdrücklich beantwortet – bei Rückmeldungen aus dem Betrieb Variante „nur bestimmte Auftragsarten“ nutzen.
+- Wandeln: `LoadAuftragDefaults` wird dabei nicht aufgerufen (Kommentar Z. 23272) → Testfall 6; ob im Test
+  geprüft, ist nicht festgehalten.
 - Bedeutung von `KZPORTO = 4` (5 Aufträge in 12 Monaten) unbekannt; für den Exit ohne Belang.
-- Sachbearbeiter-Kürzel für die Testphase (vermutlich `MM`) bestätigen.
 - Die Maske SHC471U bietet weitere Exits an, die bei KBS nicht belegt sind, u. a. `AB001K.PRUEFUNG_FREIGABE`
   („Steuerung Freigabe aus dem Auftragskopf, keine Freigabe → DynContent = FALSE“). Damit ließe sich die
   Freigabe an eine Bedingung knüpfen, falls die einfache Sperre nicht reicht.
