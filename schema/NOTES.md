@@ -407,6 +407,30 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   wird nie gedruckt. Bestellweg `KZBW` bei `B`: überwiegend `0` (Brief/Normal) und `3` (Mail, 30: 871, 70: 326),
   wenige `2` (Fax); **kein Edifact (`5`), keine URL (`6`)**. Interne Bestellungen `BI` haben teils `KZBW = 9`
   (im Spaltenkommentar nicht erklärt). Stornoquote ca. 2 %.
+- **`SHC_EK010_1` / `SHC_EK010_3` – Spezifikationen gelesen (BS, 2026-12-16, 310 bzw. 206 Zeilen):**
+  - `SHC_EK010_1` = Zeilenpuffer je Tabelle des WE-Vorgangs (`T625WEK`, `T626BENR`, `T627LSNR`, `T628WEPO`,
+    `T629RAB`/`T629RABM`): `Clear_Row_<Tab>`, `Set_<Tab>_<Spalte>(inValue in …)` (einfaches `in`, feste Werte
+    erlaubt – anders als in `SHC_EK001_I`), `Insert_/Update_/Delete_<Tab>` → `Integer`,
+    `Read_T625Wek(vorgang)`, `Read_T627LsNr(vorgang, lsid)`, `Read_T628Wepo(vorgang, ponr)`. Nummern:
+    `Bilde_Vorgangsnummer`, `Bilde_LsId(vorgang)`, `Bilde_T628Wepo_Ponr(vorgang)`. Auch `T626BENR` hat Setter und
+    `Insert_T626Benr` (`SHC_LVS_IN` schreibt dort direkt per `INSERT`). An der WE-Position setzbar u.a. `LMENGE`,
+    `TEILMENGE`, `EINK`/`EIPR`/`REPR` (Preise), `LAGO`, `BEMERKUNG`, `STATUS`.
+    `HOLE_OFFENE_BENR(manr, lanr, krnr)` liefert die offenen Bestellnummern eines Lieferanten.
+  - `SHC_EK010_3` = Abläufe: `Fill_T628Wepo(inVorgang, inBenr default null, inLsId default null)`,
+    `Add_T628Wepo(vorgang, benr, lsid)`, `Positionen_Eintragen(manr, benr, vorgang, status, lsid)`,
+    `Teilmenge_Eintragen(vorgang, ponr, menge)` → Number, `Rest_Wie_Bestellt(vorgang)`,
+    `Status_Eintragen(vorgang, ponr, status)`, `Check_OffeneMenge(vorgang)`,
+    **`Pruefen_ob_gebucht_werden_kann(vorgang)`** → Text (seit 2019 öffentlich, für einen User-Hook),
+    **`Vorgang_Buchen(inVorgang, inModus default null)`** → Text, `CLEAR_VORGANG(manr, vorgang)`,
+    `Remove_WEPO(manr, vorgang, ponr, benr)`, `Build_Folge_WE`/`Check_Folge_WE` (Folgevorgang bei Teillieferung),
+    `Pruef_vpe(menge, manr, lanr, arnr, benr)` → Text, `Send_WeInfo_Mail`.
+    **`WE_Direkt(inManr, inLanr, inBenr)`** und `WE_Direkt_Vorerfassung(…)` – Wareneingang zu einer ganzen
+    Bestellung in einem Aufruf (gehört zu `T015BART.PA30`); was genau gebucht wird, steht im Body – **ungeprüft**.
+    Öffentliche Variablen: `gAutovorgang` (`N`), `isVorerfassung`, `ROW_T625WEK`, `Row_T147Zug`.
+  - Laut Spaltenkommentar `T625WEK.STATUS`: **unverbuchte Vorgänge, die älter als 5 Tage sind, löscht `SYS_Reorg`**
+    → WE-Vorgang erst anlegen, wenn wirklich gebucht wird. `T628WEPO.STATUS`: `T` = Teillieferung, `E` = erledigt;
+    `LMENGE` = Menge, mit der gebucht wird; `TEILMENGE` = Menge der jeweiligen Zubuchung (mehrfach buchbar).
+  - Kein Lizenzhinweis in beiden Spezifikationen.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.

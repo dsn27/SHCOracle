@@ -327,3 +327,88 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 5. Stand 16.12.2026: Schritte 1 und 3 erledigt, Weg C gewählt. Offen: Bestellarten (`T015BART`), Sachbearbeiter
    der Schnittstelle, Verhalten einzelner Setter (Body `SHC_EK001_I`), Signaturen `SHC_EK010_1`/`_3`, dann Entwurf
    Zwischentabellen + Package-Schnittstelle.
+
+## 8. Entwurf: Zwischentabellen und Package-Schnittstelle (16.12.2026)
+
+**Entwurf – nichts davon ist angelegt oder ausgeführt.** Namen (`ZREST_…`) sind Platzhalter; Felder richten sich
+nach der API (Abschnitt 6, Fragen 2, 6, 7). Anlage nur im Testsystem und nur auf ausdrücklichen Wunsch.
+
+### 8.1 Zwischentabellen (Schema `BS`, gehören nicht zu SHCWare)
+
+| Tabelle | Inhalt | Wichtige Spalten |
+|---|---|---|
+| `ZREST_PARAMETER` | Einstellungen je Betrieb | `MANR`, `LANR` (Standardlager), `SAC` (Sachbearbeiter der Schnittstelle), `BART` (Bestellart, Vorgabe `B`), `AKTIV` |
+| `ZREST_BESTELLUNG` | eine Zeile je Bestellung der API | `ID` (PK, Sequenz), `QUELLE_ID` (ID der API, **eindeutig**), `MANR`, `LANR`, `LIEFERANT_EXTERN`, `KRNR`, `BESTELLDATUM`, `LIEFERTERMIN`, `ROHDATEN` (CLOB, JSON wie empfangen), `STATUS`, `FEHLERTEXT`, `BENR`, `ANGELEGT_AM`, `VERARBEITET_AM`, `VERSUCHE`, `RUECKMELDUNG_AM` |
+| `ZREST_BESTELLPOS` | Positionen dazu | `ID`, `BESTELLUNG_ID` (FK), `QUELLE_POS_ID`, `ARTIKEL_EXTERN`, `ARNR`, `MENGE`, `MENGENEINHEIT`, `PREIS`, `PREISEINHEIT`, `LIEFERTERMIN`, `PONR`, `FEHLERTEXT` |
+| `ZREST_WARENEINGANG` | eine Zeile je gemeldeter Lieferung | `ID`, `QUELLE_ID` (**eindeutig**), `BESTELLUNG_ID` (FK), `LSNR`, `LSDAT`, `ROHDATEN`, `STATUS`, `FEHLERTEXT`, `VORGANG` (`T625WEK`), Zeitstempel wie oben |
+| `ZREST_WARENEINGANGPOS` | gelieferte Mengen | `ID`, `WARENEINGANG_ID` (FK), `BESTELLPOS_ID` (FK), `MENGE`, `CHARGE`, `WEPONR`, `FEHLERTEXT` |
+
+`STATUS` in beiden Kopftabellen: `0` neu · `1` in Arbeit · `2` erledigt · `9` Fehler (Nacharbeit nötig). Die
+Rückmeldung an die API hat ein eigenes Datum (`RUECKMELDUNG_AM`), damit „in SHCWare erledigt“ und „der API
+gemeldet“ getrennt wiederholbar sind.
+
+### 8.2 Package (Arbeitsname `ZREST_IMPORT`) – was der Dienst aufruft
+
+```sql
+-- Entwurf der Spezifikation, nicht ausgeführt
+procedure bestellung_pruefen      (in_id in number, out_status out number, out_meldung out varchar2);
+procedure bestellung_verarbeiten  (in_id in number, out_status out number, out_benr    out number, out_meldung out varchar2);
+procedure wareneingang_verarbeiten(in_id in number, out_status out number, out_vorgang out number, out_meldung out varchar2);
+function  version return varchar2;
+```
+
+`in_id` ist die `ID` der Zwischentabelle. `out_status` entspricht dem neuen `STATUS` der Zeile, `out_meldung`
+dem Fehlertext. `bestellung_pruefen` ordnet nur zu und prüft (Probelauf), legt nichts an.
+
+**`bestellung_verarbeiten` – Ablauf:**
+1. Zeile lesen; nur `STATUS` 0 oder 9 annehmen. Ist `BENR` schon gefüllt → nichts anlegen, `STATUS = 2`.
+2. Wiederanlauf-Schutz: Gibt es schon eine Bestellung mit `T141BEK_ZUSI.S_REF = <ID>`? Dann deren `BENR`
+   übernehmen statt neu anzulegen (der SHC-Code schreibt zwischendurch fest; bricht der Lauf danach ab, darf
+   keine zweite Bestellung entstehen).
+3. `STATUS = 1`, `VERSUCHE + 1`, festschreiben.
+4. Zuordnen und prüfen: Betrieb/Lager aus `ZREST_PARAMETER`, Lieferant (`T056AD`, `SART = 'L'`), Artikel je
+   Position (Artikelstamm unter `shc_util.Get_BetArt`), Vorabprüfungen `Pruef_Lieferant`, `Pruef_Bart`,
+   `pruef_bestellsperre`. Fehler → alle Meldungen sammeln, `STATUS = 9`, Ende – **bevor** etwas angelegt ist.
+5. Sitzung setzen (`SHC_Session.set_Sac`, `set_betr`, `set_lanr`), `shc_ek001.ResetBestellung`.
+6. `InitBestellung` → `BENR` holen → Kopf-Felder setzen (`S_REF`, Liefertermin, Bestelldatum) → `SaveKopf`.
+7. Je Position: `InitPosition`, Setter (`BEME`, ggf. Preis und Termin, `S_REF`), `SavePosition`; `PONR` in die
+   Zwischentabelle.
+8. `AbschlussBestellung`; `BENR`, `STATUS = 2`, `VERARBEITET_AM` schreiben, festschreiben.
+9. Fehler ab Schritt 6: `ResetPosition`/`ResetBestellung`, Meldung über `GetErrorMessage`, `STATUS = 9`. Eine
+   halb angelegte Bestellung bleibt stehen (Status „in Erfassung“) und wird im Fehlertext genannt – nicht
+   automatisch löschen.
+
+**`wareneingang_verarbeiten` – Ablauf:**
+1. Zeile lesen, zugehörige Bestellung muss `STATUS = 2` und eine `BENR` haben. Ist `VORGANG` schon gefüllt und
+   verbucht (`T625WEK.STATUS = 2`) → `STATUS = 2`, Ende.
+2. `STATUS = 1`, festschreiben. Sitzung setzen.
+3. WE-Vorgang anlegen (`SHC_EK010_1`: `T625WEK`, `T626BENR`, `T627LSNR` mit Lieferscheinnummer und -datum),
+   Positionen über `SHC_EK010_3.Fill_T628Wepo(<Vorgang>, <BENR>)`. `VORGANG` sofort in die Zwischentabelle.
+4. Je gemeldeter Position die WE-Position suchen (`T628WEPO.BPONR` = `PONR` der Bestellposition) und
+   `Teilmenge_Eintragen`. Mehr geliefert als offen → Fehler statt Buchung (Regel mit dem Kunden klären).
+5. `Pruefen_ob_gebucht_werden_kann`, dann `Vorgang_Buchen`. Fehlertext → `ROLLBACK`, Vorgang aufräumen
+   (`CLEAR_VORGANG`), `STATUS = 9`.
+6. Rückstandszuteilung wie im Standard (`SHC_EK010_4.Zuteilung`), `STATUS = 2`.
+
+Der Vorgang wird erst angelegt, wenn die Lieferung gemeldet ist: Unverbuchte Vorgänge löscht SHCWare nach
+5 Tagen (`SYS_Reorg`, laut Spaltenkommentar `T625WEK.STATUS`).
+
+### 8.3 Ablauf im Dienst (je Lauf)
+1. Neue/geänderte Bestellungen von der API holen, je Bestellung eine Zeile + Positionen einfügen (Dublette über
+   `QUELLE_ID` → überspringen), festschreiben.
+2. Für jede Zeile mit `STATUS = 0`: `bestellung_verarbeiten` aufrufen, Ergebnis protokollieren.
+3. Gemeldete Lieferungen genauso: einfügen, `wareneingang_verarbeiten`.
+4. Erledigte Zeilen ohne `RUECKMELDUNG_AM` an die API melden.
+5. Zeilen mit `STATUS = 9` sammeln und als Mail an den Zuständigen schicken (Frage 10); Zeilen, die länger als
+   z.B. 30 Minuten auf `STATUS = 1` stehen, ebenfalls melden (abgebrochener Lauf).
+
+Nur **eine** Instanz des Dienstes verarbeitet; der Dienst öffnet je Aufruf eine frische Verbindung oder setzt den
+Package-Zustand zurück.
+
+### 8.4 Noch offen für den Entwurf
+- Body `SHC_EK010_3`: Modi von `Vorgang_Buchen` (`'ORZ'`), Inhalt von `Pruefen_ob_gebucht_werden_kann`,
+  `WE_Direkt` (für den Fall „sofort beim Import zubuchen“), wo der Code festschreibt.
+- Verhalten der Setter für Preis und Termin (Body `SHC_EK001_I`).
+- Testsystem für den Prototyp (eine Bestellung, eine Teillieferung, eine Restlieferung).
+- Namensregel für eigene Tabellen/Packages.
+
