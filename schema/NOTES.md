@@ -484,6 +484,11 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   schreibt `Ausgabe_DMS` beim Buchen die Verschlagwortung für das Archiv (`SHC_DMS.Add_FileId(<Code>, 'WEL')`,
   Schlagworte Lieferant, Lieferschein, Bestellnummern). Ohne Code bucht das Package, aber der Lieferschein hat
   dann keinen Archivbezug.
+  **Nutzung (BS, geprüft 2026-12-16, verbuchte Vorgänge der letzten 12 Monate, `T625WEK` ⋈ `T627LSNR` über
+  `VORGANG`):** Betrieb 30: 5.818 Lieferscheine, 4.420 mit `DMSCODE` (76 %), davon 4.415 mit Präfix `BSM-`,
+  Länge 10–17 Zeichen; Betrieb 70: 548 Lieferscheine, keiner mit Code. Rund 6.400 Lieferscheine im Jahr über
+  beide Betriebe (ca. 25 je Arbeitstag) bei knapp 4.000 Lagerbestellungen → Teillieferungen sind normal.
+  **Kein Testschema für BS** (2026-12-16): auch eine Schemakopie steht nicht zur Verfügung.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**. Eigene Tabellen und Packages beginnen mit

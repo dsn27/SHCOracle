@@ -2,9 +2,9 @@
 
 Stand: 2026-12-16 · Kunde/Mandant: **B. Schmitt (Schema `BS`, Betriebe MANR 30 und 70)** · Bezug: Einkauf (EK001 Bestellung, EK010 Wareneingang)
 
-**Status: Entwurf / Machbarkeitsprüfung läuft.** Alles unter „Vorhandene Bausteine“ stammt aus den
-Oracle-Kommentaren des Schema-Exports (Schema `SHC`) und aus früheren Quelltext-Analysen – **auf der Datenbank des
-Kunden noch nicht geprüft**. Die Prüfschritte stehen in `queries/rest_bestellimport_machbarkeit.sql`.
+**Status: Entwurf – Machbarkeitsprüfung am Quelltext und an den Daten abgeschlossen (Ergebnis in Abschnitt 2),
+noch nichts angelegt oder ausgeführt.** Die Prüfschritte stehen in `queries/rest_bestellimport_machbarkeit.sql`,
+die Einzelerkenntnisse in `schema/NOTES.md`.
 
 ## 1. Anforderung (so verstanden)
 
@@ -51,19 +51,32 @@ Zertifikaten der Ziel-API und Netzwerkfreigabe (ACL) durch den Datenbank-Adminis
 dass ihre Packages unverändert bleiben – das wird in Kauf genommen. Folge: nach jedem Update prüfen, ob das
 eigene Package noch `VALID` ist, und einen Testlauf (eine Bestellung, ein Wareneingang) machen.
 
-## 2. Ergebnis der Machbarkeitsprüfung (vorläufig)
+## 2. Ergebnis der Machbarkeitsprüfung (Stand 16.12.2026)
+
+**Machbar – mit eigenem C#-Dienst und eigenem Package `HCC_REST_IMPORT`, ohne lizenzpflichtige Module.** Alles
+unten ist am Quelltext und an den Daten von BS geprüft, aber **noch nichts ist ausgeführt**; der Beweis ist der
+stufenweise Test (Abschnitt 8.5).
 
 | Teil | Einschätzung | Begründung |
 |---|---|---|
-| REST-Abruf aus der Datenbank | **machbar**, Baustein vorhanden | Package `SHC_UTL_HTTP` mit Protokoll `T401HTTPREQ` (im Schema `SHC` 16 Zeilen → wird benutzt), Zugangsdaten in `T611WSDL` |
-| Bestellung anlegen | **machbar**, Standardroutine gefunden | `SHC_LVS_IN.pAnlageBestellungSHC` legt Bestellungen aus Daten eines fremden Systems an (neu seit 03/2026). Eignung für normale Bestellungen noch am Quelltext zu prüfen; Rückfallweg: eigenes Package, das `SHC_EK001` aufruft |
-| Ware zubuchen, vom Benutzer bestätigt | **machbar** | Wareneingangsvorgang vorbereiten, Benutzer verbucht in EK010. Dafür gibt es schon zwei Standardwege (Lieferavis, MDE) |
-| Ware vollautomatisch zubuchen | **machbar**, Standardroutine gefunden | `SHC_LVS_IN.Wareneingang` legt den Vorgang an, trägt die gemeldeten Mengen ein und löst die Buchung aus. Offen: Einrichtung/Lizenz der LVS-Schnittstelle bei BS, Verhalten bei Sonderartikeln |
-| Fertige Standardfunktion von SHC | **teilweise** – bei SHC anfragen | Die allgemeine LVS-Schnittstelle bringt beide Verarbeitungen mit, aber keinen Adapter für die REST-API des Kunden. Den Adapter müssten wir (oder SHC) schreiben |
+| REST-Abruf | **machbar** über eigenen C#-Dienst | HTTPS aus der Datenbank ist bei BS nicht eingerichtet (`ORA-28759`, `T611WSDL` leer); der Dienst läuft auf eigenem Windows-Server und meldet sich als `BS` an |
+| Bestellung anlegen | **machbar** über `SHC_EK001`/`SHC_EK001_I` | So ruft SHC die Packages selbst aus einem Job auf (`SHC_LVS_IN`). Setter für alle Felder inkl. Fremdreferenz `S_REF`; Bestellart `B`; Druck nicht nötig |
+| Ware zubuchen | **machbar** über `SHC_EK010_1`/`_3` | Vorgang anlegen, Mengen eintragen, `Vorgang_Buchen`. Teillieferungen möglich; für „alles sofort“ gibt es `WE_Direkt` |
+| Fertige Standardfunktion | **nein** | Die LVS-Schnittstelle legt Bestellungen nur geparkt und ohne Preis/Termin an, ist bei BS nicht registriert und bräuchte trotzdem einen Adapter |
+| Lizenz | **kein Hinweis** | Kein Lizenzbezug in `SHC_EK001%`, `SHC_EK010%`; `SHC_UTL_HTTP` wird nicht gebraucht. Ersetzt keine vertragliche Auskunft von SHC |
 
-Kurz (Stand nach Prüfschritt 3): SHCWare bringt mit der **allgemeinen LVS-Schnittstelle** Standardroutinen für
-beide Teile mit – Bestellung anlegen und Wareneingang buchen. Es fehlt nur der Adapter, der die REST-API abruft
-und die Daten als „Aufgaben“ an diese Schnittstelle übergibt. Das ist der bevorzugte Weg (Abschnitt 4, Weg B).
+**Einschränkungen und Risiken, die bleiben:**
+1. **Kein Testsystem** (weder Testdatenbank noch Testschema) → Test nur stufenweise im Echtsystem mit
+   Testlieferant/Testartikel (8.5).
+2. **Sonderartikel** (Seriennummer, Charge, Kabel-/Stahllängen) und Positionen mit Wareneingangssperre lehnt die
+   Buchung ab → bleiben für die Handbuchung in EK010 stehen.
+3. **Lieferschein-Archiv in Betrieb 30:** drei Viertel der Wareneingänge tragen heute einen DMS-Barcode; die
+   automatische Buchung hat ihn nur, wenn die API ihn liefert (Frage 11).
+4. **Abhängigkeit von SHC-Packages:** können sich mit einem Update ändern (akzeptiert) → nach jedem Update prüfen.
+5. **Fachliche Fragen an den Kunden** (Abschnitt 6) bestimmen Felder, Auslöser der Zubuchung und Fehlerbearbeitung.
+
+Die Abschnitte 3 und 4 zeigen den Weg dorthin (frühere Zwischenstände, Wege A/B verworfen); der aktuelle
+Entwurf steht in Abschnitt 4 „Weg C“ und Abschnitt 8.
 
 ## 3. Vorhandene Bausteine in SHCWare
 
@@ -420,6 +433,9 @@ dem Fehlertext. `bestellung_pruefen` ordnet nur zu und prüft (Probelauf), legt 
   kann also ohne Code buchen, der Lieferschein hat dann aber keinen Archivbezug. Mit Code
   (`SHC_Ek010_1.Set_T627Lsnr_DMSCode`) schreibt SHCWare die Verschlagwortung wie gewohnt. Fachliche Entscheidung
   des Kunden (Frage 11); Feld `DMSCODE` in `HCC_REST_WARENEINGANG` vorsehen.
+  Heute (Prüfschritt 12, 12 Monate): Betrieb 30 hat 5.818 verbuchte Lieferscheine, 4.420 davon mit DMS-Code
+  (76 %, fast alle mit Präfix `BSM-`); Betrieb 70 hat 548, keiner mit Code. Buchungen ohne Code kommen in
+  Betrieb 30 also schon vor (ein Viertel), sind aber nicht die Regel.
 
 Der Vorgang wird erst angelegt, wenn die Lieferung gemeldet ist: Unverbuchte Vorgänge löscht SHCWare nach
 5 Tagen (`SYS_Reorg`, laut Spaltenkommentar `T625WEK.STATUS`).
@@ -438,7 +454,7 @@ Package-Zustand zurück.
 
 ### 8.4 Noch offen für den Entwurf
 - Eingerichtete User-Exits/Hooks (`SHC_EK010_3.VALIDATEBUCHEN`, `uh_shc_ek010_3_001`).
-- Wie der DMS-Code heute gefüllt wird (Prüfschritt 12).
+- Anteil der Sonderartikel an den Wareneingängen (Prüfschritt 9).
 - Verhalten der Setter für Preis und Termin (Body `SHC_EK001_I`).
 - Testweg für den Prototyp, siehe 8.5.
 
@@ -448,12 +464,10 @@ Für BS gibt es **keine Testdatenbank** (M. Metzler, 16.12.2026). Der Prototyp l
 „einfach ausprobieren“: Eine Bestellung verbraucht eine Bestellnummer, ein gebuchter Wareneingang verändert
 Bestand, Durchschnittspreis und Statistik und lässt sich nur durch eine Gegenbuchung ausgleichen, nicht löschen.
 
-| Weg | Was | Bewertung |
-|---|---|---|
-| 1 | **Kopie des Schemas** `BS` in ein Testschema derselben Datenbank (Export/Import durch DBA oder SHC) | sauberster Weg; vorher klären: Platz, wer es macht, und dass in der Kopie **Jobs, Mailversand und EDI abgeschaltet** sind, damit nichts nach außen geht. SHCWare-Anmeldung am Testschema nötig, um das Ergebnis in den Masken zu sehen |
-| 2 | **Stufenweise im Echtsystem** | nur wenn Weg 1 nicht geht; Stufen unten |
+Eine **Kopie des Schemas** `BS` als Testschema wäre der sauberste Weg, steht aber **nicht zur Verfügung**
+(M. Metzler, 16.12.2026). Es bleibt der stufenweise Test im Echtsystem:
 
-Stufen für Weg 2 (jede Stufe erst nach Freigabe):
+Stufen (jede Stufe erst nach Freigabe):
 1. Zwischentabellen und Package anlegen (eigene Objekte, berühren SHCWare nicht); nur `bestellung_pruefen`
    aufrufen – liest ausschließlich.
 2. Eine Bestellung für einen **Testlieferanten mit Testartikel** anlegen, in der Maske EK001 prüfen, über die
@@ -462,6 +476,6 @@ Stufen für Weg 2 (jede Stufe erst nach Freigabe):
    Bestand über den üblichen Weg des Kunden wieder ausbuchen.
 4. Erst danach echte Daten, zuerst mit wenigen Bestellungen und Kontrolle am selben Tag.
 
-Voraussetzung für Weg 2: Testlieferant und Testartikel (ohne Charge, Seriennummer, Kabel/Stahl), Abstimmung
+Voraussetzung: Testlieferant und Testartikel (ohne Charge, Seriennummer, Kabel/Stahl), Abstimmung
 mit dem Kunden, Zeitpunkt außerhalb von Inventur/Monatsabschluss.
 

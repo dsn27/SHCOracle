@@ -17,8 +17,9 @@
 --           Schritt 8b am 2026-12-16 ausgeführt (Wareneingang auch bei STAT = 2, Druck nicht nötig).
 --           Schritt 4d am 2026-12-16 ausgeführt und gelesen (Signaturen Wareneingang).
 --           Schritt 4e am 2026-12-16 ausgeführt und gelesen (Body SHC_EK010_3: Modi, Prüfungen, WE_Direkt).
---           Schritt 11 am 2026-12-16 ausgeführt (nur DMS_ZWANG für Betrieb 30 und EK010NAVI gesetzt). Arbeitsstand jetzt:
---           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9, 10, 12) ENTWURF. Schritt für Schritt,
+--           Schritt 11 am 2026-12-16 ausgeführt (nur DMS_ZWANG für Betrieb 30 und EK010NAVI gesetzt).
+--           Schritt 12 am 2026-12-16 ausgeführt (Betrieb 30: 76 % der Lieferscheine mit DMS-Code, Betrieb 70: keiner). Arbeitsstand jetzt:
+--           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 9, 10) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -212,19 +213,20 @@ select manr, bart, stat, kzbw,
  group by manr, bart, stat, kzbw
  order by manr, bart, stat, kzbw;
 
--- 9) Mengengerüst und Sonderfälle der letzten 12 Monate: Zugänge je Bestellart, Zugangsart, Kabel/Charge
---    (ARTZUG: leer = EK010E, 1 = EK009, 2 = UP147N; KATR 7 = Charge). MANR anpassen.
-select k.bart, z.artzug, z.katr, z.gekz,
+-- 9) Sonderfälle der letzten 12 Monate: Zugangspositionen je Betrieb, Bestellart, Zugangsart und
+--    Artikelkennzeichen. ARTZUG: leer = EK010E, 1 = EK009, 2 = UP147N. KATR: 1-3 Kabel (Längen/Trommel),
+--    4 Varianten, 5/6 Lagerplatz, 7 Charge. GEKZ: 1/3 = Gerät mit Gerätenummer/-kartei (Seriennummer).
+--    Join T147ZUG -> T141BEK über MANR, BENR (bestätigt 2026-12-16, n:1).
+select z.manr, k.bart, z.artzug, z.katr, z.gekz,
        count(*)               as zugangspositionen,
        count(distinct z.benr) as bestellungen
   from t147zug z
   join t141bek k
     on k.manr = z.manr
    and k.benr = z.benr
- where z.manr = :manr
-   and z.buda >= add_months(trunc(sysdate), -12)
- group by k.bart, z.artzug, z.katr, z.gekz
- order by zugangspositionen desc;
+ where z.buda >= add_months(trunc(sysdate), -12)
+ group by z.manr, k.bart, z.artzug, z.katr, z.gekz
+ order by z.manr, zugangspositionen desc;
 
 -- 10) Laufende Datenbank-Jobs von SHCWare
 select jobname, repeatinterval, startdate, enddate
