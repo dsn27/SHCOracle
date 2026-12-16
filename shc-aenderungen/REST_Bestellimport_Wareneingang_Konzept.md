@@ -299,7 +299,9 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 - **Teil-, Über- und Unterlieferung**, Storno und nachträgliche Änderung einer schon importierten Bestellung.
 - **Auftragsbezug:** Bestellungen mit `AINR`/`APOS` lösen Rückstandszuteilung aus.
 - **Mandanten:** Artikelstamm liegt unter `T070BETR.BETART` (bei BS für 30 und 70 unter 30).
-- **Technik:** Netzwerkfreigabe (ACL) und Wallet für HTTPS, Oracle-Version für JSON-Funktionen, Testumgebung.
+- **Technik:** Netzwerkfreigabe (ACL) und Wallet für HTTPS, Oracle-Version für JSON-Funktionen.
+- **Keine Testdatenbank bei BS** (Stand 16.12.2026): Der Prototyp braucht entweder eine Schemakopie oder einen
+  stufenweisen Test im Echtsystem mit Testlieferant/Testartikel – siehe Abschnitt 8.5.
 - **Zugangsdaten** der API gehören in `T611WSDL` bzw. einen Wallet, nicht in Quelltext oder Repo.
 
 ## 6. Offene Fragen an den Kunden
@@ -330,24 +332,25 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 
 ## 8. Entwurf: Zwischentabellen und Package-Schnittstelle (16.12.2026)
 
-**Entwurf – nichts davon ist angelegt oder ausgeführt.** Namen (`ZREST_…`) sind Platzhalter; Felder richten sich
-nach der API (Abschnitt 6, Fragen 2, 6, 7). Anlage nur im Testsystem und nur auf ausdrücklichen Wunsch.
+**Entwurf – nichts davon ist angelegt oder ausgeführt.** Eigene Tabellen und Packages beginnen mit **`HCC_`**
+(Vorgabe M. Metzler, 16.12.2026); alle Namen bleiben unter 30 Zeichen. Felder richten sich nach der API
+(Abschnitt 6, Fragen 2, 6, 7). Anlage nur auf ausdrücklichen Wunsch.
 
 ### 8.1 Zwischentabellen (Schema `BS`, gehören nicht zu SHCWare)
 
 | Tabelle | Inhalt | Wichtige Spalten |
 |---|---|---|
-| `ZREST_PARAMETER` | Einstellungen je Betrieb | `MANR`, `LANR` (Standardlager), `SAC` (Sachbearbeiter der Schnittstelle), `BART` (Bestellart, Vorgabe `B`), `AKTIV` |
-| `ZREST_BESTELLUNG` | eine Zeile je Bestellung der API | `ID` (PK, Sequenz), `QUELLE_ID` (ID der API, **eindeutig**), `MANR`, `LANR`, `LIEFERANT_EXTERN`, `KRNR`, `BESTELLDATUM`, `LIEFERTERMIN`, `ROHDATEN` (CLOB, JSON wie empfangen), `STATUS`, `FEHLERTEXT`, `BENR`, `ANGELEGT_AM`, `VERARBEITET_AM`, `VERSUCHE`, `RUECKMELDUNG_AM` |
-| `ZREST_BESTELLPOS` | Positionen dazu | `ID`, `BESTELLUNG_ID` (FK), `QUELLE_POS_ID`, `ARTIKEL_EXTERN`, `ARNR`, `MENGE`, `MENGENEINHEIT`, `PREIS`, `PREISEINHEIT`, `LIEFERTERMIN`, `PONR`, `FEHLERTEXT` |
-| `ZREST_WARENEINGANG` | eine Zeile je gemeldeter Lieferung | `ID`, `QUELLE_ID` (**eindeutig**), `BESTELLUNG_ID` (FK), `LSNR`, `LSDAT`, `ROHDATEN`, `STATUS`, `FEHLERTEXT`, `VORGANG` (`T625WEK`), Zeitstempel wie oben |
-| `ZREST_WARENEINGANGPOS` | gelieferte Mengen | `ID`, `WARENEINGANG_ID` (FK), `BESTELLPOS_ID` (FK), `MENGE`, `CHARGE`, `WEPONR`, `FEHLERTEXT` |
+| `HCC_REST_PARAMETER` | Einstellungen je Betrieb | `MANR`, `LANR` (Standardlager), `SAC` (Sachbearbeiter der Schnittstelle), `BART` (Bestellart, Vorgabe `B`), `AKTIV` |
+| `HCC_REST_BESTELLUNG` | eine Zeile je Bestellung der API | `ID` (PK, Sequenz), `QUELLE_ID` (ID der API, **eindeutig**), `MANR`, `LANR`, `LIEFERANT_EXTERN`, `KRNR`, `BESTELLDATUM`, `LIEFERTERMIN`, `ROHDATEN` (CLOB, JSON wie empfangen), `STATUS`, `FEHLERTEXT`, `BENR`, `ANGELEGT_AM`, `VERARBEITET_AM`, `VERSUCHE`, `RUECKMELDUNG_AM` |
+| `HCC_REST_BESTELLPOS` | Positionen dazu | `ID`, `BESTELLUNG_ID` (FK), `QUELLE_POS_ID`, `ARTIKEL_EXTERN`, `ARNR`, `MENGE`, `MENGENEINHEIT`, `PREIS`, `PREISEINHEIT`, `LIEFERTERMIN`, `PONR`, `FEHLERTEXT` |
+| `HCC_REST_WARENEINGANG` | eine Zeile je gemeldeter Lieferung | `ID`, `QUELLE_ID` (**eindeutig**), `BESTELLUNG_ID` (FK), `LSNR`, `LSDAT`, `ROHDATEN`, `STATUS`, `FEHLERTEXT`, `VORGANG` (`T625WEK`), Zeitstempel wie oben |
+| `HCC_REST_WARENEINGANGPOS` | gelieferte Mengen | `ID`, `WARENEINGANG_ID` (FK), `BESTELLPOS_ID` (FK), `MENGE`, `CHARGE`, `WEPONR`, `FEHLERTEXT` |
 
 `STATUS` in beiden Kopftabellen: `0` neu · `1` in Arbeit · `2` erledigt · `9` Fehler (Nacharbeit nötig). Die
 Rückmeldung an die API hat ein eigenes Datum (`RUECKMELDUNG_AM`), damit „in SHCWare erledigt“ und „der API
 gemeldet“ getrennt wiederholbar sind.
 
-### 8.2 Package (Arbeitsname `ZREST_IMPORT`) – was der Dienst aufruft
+### 8.2 Package `HCC_REST_IMPORT` – was der Dienst aufruft
 
 ```sql
 -- Entwurf der Spezifikation, nicht ausgeführt
@@ -366,7 +369,7 @@ dem Fehlertext. `bestellung_pruefen` ordnet nur zu und prüft (Probelauf), legt 
    übernehmen statt neu anzulegen (der SHC-Code schreibt zwischendurch fest; bricht der Lauf danach ab, darf
    keine zweite Bestellung entstehen).
 3. `STATUS = 1`, `VERSUCHE + 1`, festschreiben.
-4. Zuordnen und prüfen: Betrieb/Lager aus `ZREST_PARAMETER`, Lieferant (`T056AD`, `SART = 'L'`), Artikel je
+4. Zuordnen und prüfen: Betrieb/Lager aus `HCC_REST_PARAMETER`, Lieferant (`T056AD`, `SART = 'L'`), Artikel je
    Position (Artikelstamm unter `shc_util.Get_BetArt`), Vorabprüfungen `Pruef_Lieferant`, `Pruef_Bart`,
    `pruef_bestellsperre`. Fehler → alle Meldungen sammeln, `STATUS = 9`, Ende – **bevor** etwas angelegt ist.
 5. Sitzung setzen (`SHC_Session.set_Sac`, `set_betr`, `set_lanr`), `shc_ek001.ResetBestellung`.
@@ -428,6 +431,28 @@ Package-Zustand zurück.
 - Funktionskonstanten des Wareneingangs bei BS (Prüfschritt 11) und eingerichtete User-Exits/Hooks
   (`SHC_EK010_3.VALIDATEBUCHEN`, `uh_shc_ek010_3_001`).
 - Verhalten der Setter für Preis und Termin (Body `SHC_EK001_I`).
-- Testsystem für den Prototyp (eine Bestellung, eine Teillieferung, eine Restlieferung).
-- Namensregel für eigene Tabellen/Packages.
+- Testweg für den Prototyp, siehe 8.5.
+
+### 8.5 Test ohne Testdatenbank (Stand 16.12.2026)
+
+Für BS gibt es **keine Testdatenbank** (M. Metzler, 16.12.2026). Der Prototyp lässt sich deshalb nicht gefahrlos
+„einfach ausprobieren“: Eine Bestellung verbraucht eine Bestellnummer, ein gebuchter Wareneingang verändert
+Bestand, Durchschnittspreis und Statistik und lässt sich nur durch eine Gegenbuchung ausgleichen, nicht löschen.
+
+| Weg | Was | Bewertung |
+|---|---|---|
+| 1 | **Kopie des Schemas** `BS` in ein Testschema derselben Datenbank (Export/Import durch DBA oder SHC) | sauberster Weg; vorher klären: Platz, wer es macht, und dass in der Kopie **Jobs, Mailversand und EDI abgeschaltet** sind, damit nichts nach außen geht. SHCWare-Anmeldung am Testschema nötig, um das Ergebnis in den Masken zu sehen |
+| 2 | **Stufenweise im Echtsystem** | nur wenn Weg 1 nicht geht; Stufen unten |
+
+Stufen für Weg 2 (jede Stufe erst nach Freigabe):
+1. Zwischentabellen und Package anlegen (eigene Objekte, berühren SHCWare nicht); nur `bestellung_pruefen`
+   aufrufen – liest ausschließlich.
+2. Eine Bestellung für einen **Testlieferanten mit Testartikel** anlegen, in der Maske EK001 prüfen, über die
+   Maske stornieren.
+3. Einen Wareneingang für den Testartikel buchen (Teil- und Restlieferung), in EK010 und im Bestand prüfen,
+   Bestand über den üblichen Weg des Kunden wieder ausbuchen.
+4. Erst danach echte Daten, zuerst mit wenigen Bestellungen und Kontrolle am selben Tag.
+
+Voraussetzung für Weg 2: Testlieferant und Testartikel (ohne Charge, Seriennummer, Kabel/Stahl), Abstimmung
+mit dem Kunden, Zeitpunkt außerhalb von Inventur/Monatsabschluss.
 

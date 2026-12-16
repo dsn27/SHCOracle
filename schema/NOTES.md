@@ -474,7 +474,9 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   - Kein Lizenzhinweis im Body.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
-  Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.
+  Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**. Eigene Tabellen und Packages beginnen mit
+  **`HCC_`** (Vorgabe 2026-12-16). **Für BS gibt es keine Testdatenbank** (2026-12-16) – Tests eigener
+  Entwicklungen brauchen eine Schemakopie oder laufen stufenweise im Echtsystem.
 - **Lizenz/Registrierung (aus Kommentaren, auf DB ungeprüft):** `T000MOD` = „Registrierpflichtige Module in SHCware“
   (`MODUL`, `BEZEICHNUNG`), `T000SER` = Seriennummer je `BETRIEB`/`MODUL` („ein Modul ist nur in Verbindung mit einer
   Registriernummer gültig“), `T000REG` = Registrierung je `BETRIEB`/`APPLIKATION` (Anzahl Benutzer/Betriebe/Lager,

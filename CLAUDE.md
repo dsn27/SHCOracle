@@ -93,7 +93,10 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
   `queries/rest_bestellimport_machbarkeit.sql` (**Vorgabe: keine lizenzpflichtigen Module.** Arbeitsstand: C#-Dienst für REST-Abruf + eigenes Package direkt auf
   `SHC_EK001`/`SHC_EK010_x`; HTTPS aus der DB bei BS nicht eingerichtet; Dienst läuft auf eigenem Windows-Server und meldet
   sich als `BS` an; Aufrufmuster aus `SHC_LVS_IN` und Felder/Setter aus `SHC_EK001_I` in `NOTES.md` –
-  noch nicht selbst ausgeführt).
+  noch nicht selbst ausgeführt; Entwurf Zwischentabellen/Package in Abschnitt 8 des Konzepts; **BS hat keine
+  Testdatenbank** → Testweg in Abschnitt 8.5).
+- **Eigene Datenbankobjekte** (Tabellen, Packages, Sequenzen) beginnen mit **`HCC_`** (Vorgabe 2026-12-16), z.B.
+  `HCC_REST_BESTELLUNG`, `HCC_REST_IMPORT`. Sie bleiben bei SHCWare-Updates erhalten.
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine
   Originale/Kundendaten ins Repo.
 - Der Oracle-Discoverer-Katalog (`EUL4_*`) enthält nur die aus den FKs generierten Joins –
