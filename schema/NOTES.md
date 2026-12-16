@@ -278,7 +278,7 @@ je Mandant ein Schema.
 ## Schnittstellen-Bausteine Einkauf/Wareneingang (aus Kommentaren, 2026-12-16 – **auf DB ungeprüft**)
 Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zubuchen“, Konzept in
 `shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Prüfabfragen in `queries/rest_bestellimport_machbarkeit.sql`.
-- **Auf DB bestätigt 2026-12-16** (`ALL_OBJECTS`, `owner = user`; Anfrage betrifft **BS**, Schema der Ausführung noch zu bestätigen): alle
+- **Auf DB bestätigt 2026-12-16** (`ALL_OBJECTS`, `owner = user`, **Schema `BS`** – vom Benutzer bestätigt): alle
   `VALID`, Stand fast durchgehend 21.10.2026 (Releasestand), `SHC_UTL_HTTP` Body 05.11.2026.
   Vorhanden: `SHC_UTL_HTTP`; `SHC_EK001` mit `_I` und `_L` (gleicher Aufbau wie `SHC_AB001`/`_I`/`_L`), `SHC_EK001V`;
   `SHC_EK010`, `SHC_EK010_1` … `_10`, `_3Z`, `SHC_EK010R`/`_I`; `SHC_EDIFACT`, `SHC_EDIFACT_XML`; `SHC027`;
@@ -291,6 +291,39 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   `SHC_UTL_HTTP` definiert die `T401HTTPREC.PROCESS_STATE`-Werte als Konstanten `gcRecState_…` (z.B.
   `ErrorUrlParameter = -2`). `SHC_LVS_IN` = „Eingliederung der Daten, die über die allgemeine LVS-Schnittstelle an
   SHC übergeben werden“, `SHC_LVS_AUFGABEN` = „alle Prozess-Funktionen (= Aufgaben)“ der LVS-Schnittstelle.
+- **`SHC_UTL_HTTP` – Spezifikation gelesen (BS, 2026-12-16, 743 Zeilen):**
+  - Ausgehend: `fRequest(inUrl, Request, inoutResponse, outResponseInfo, inRequestHeader, …)` → `Boolean`; Überladungen
+    für Body als `Blob`/`Clob`/`Varchar2`, Antwort als `Blob`/`Clob`. Header als `key_value_pair_table`, Methode über
+    Konstanten `gcRequestMethod_GET/POST/PUT/PATCH/DELETE`, Timeout Standard 60 s, Wallet/Proxy als Parameter,
+    Schalter `inSendAsApexRestRequest` (über APEX statt `UTL_HTTP`), `inEnforceShcProxy`, `inLogRequestToT401Httpreq`
+    (Standard an). `outResponseInfo` (`grResponseInfo`): `StatusCode`, `ContentType`, `T401httpReq_RequestId`,
+    `ExceptionCode/-Message`.
+  - **`fRequest_T611Wsdl(inT611WsdlManr, inT611WsdlSart, …)`** – wie `fRequest`, aber URL, Wallet und Proxy kommen aus
+    `T611WSDL` (Pflege im Programm SHC611WSDL); `inUrl` übersteuert die Basis-URL.
+  - `fRequest_SqlData` – schickt das Ergebnis eines SQL/Cursors als Request; `fPrintResponse…` – Antwort auf
+    eingehende Requests.
+  - Eingehend: `pRest_ReceiveData(inMainModule, inSubModule, inRequestBody, inContentType [, outHttpStatusCode])`,
+    Einstieg ist ein **ORDS-Template**, das `pRest_CreateWebservices` anlegt. `PROCESS_STATE`: −2 Fehler
+    URL-Parameter, −1 Fehler, 0 neu, 1 in Arbeit, 2 fertig.
+- **LVS-Schnittstelle – Spezifikationen `SHC_LVS_IN` (478 Z.) und `SHC_LVS_AUFGABEN` (1.898 Z.) gelesen (BS, 2026-12-16):**
+  - Prinzip: Ein Adapter (`SHC_LVS_<System>`, „Parser“) füllt eine `T620LVS_KOPF`-Zeile und ein Array von
+    `T620LVS_POSITION`-Zeilen und ruft eine Funktion aus `SHC_LVS_AUFGABEN` (legt die **Aufgabe** an, Rückgabe
+    StatusOK/StatusFehler, `outAufgabennummer`). Die Aufgabe verarbeitet `SHC_LVS_IN.<Aufgabe>(inAufgabe)` – per Job
+    oder sofort (`inSofortModus`). Fehler: nur Logging (`T305LOG…`), Status in `T620LVS_KOPF.STATUS` (0 offen,
+    1 ok, 9 Fehler). LVS-Typ/-Nummer und Standard-Sachbearbeiter in `T620LVS_PARAMETER`.
+  - **Bestellung anlegen:** `SHC_LVS_AUFGABEN.fAnlageBestellungSHC` → `SHC_LVS_IN.pAnlageBestellungSHC` – „Das LVS
+    erstellt in der SHCWare Bestellungen (pro Lieferant eine)“, neu vom 10.03.2026 (MA 444765), „zum Beispiel
+    Retouren“, bisher verwendet von `SHC_LVS_KARDEX.parser_BestandSperrung`. Einschränkungen (Bestellart, Preise)
+    noch aus dem Body zu klären.
+  - **Wareneingang buchen:** `SHC_LVS_AUFGABEN.WareneingangRueckmeldung` → `SHC_LVS_IN.Wareneingang` – legt bei
+    Bedarf den WE-Vorgang an, trägt die gemeldeten Mengen ein und **löst die Buchung aus** (Vorbilder laut
+    Kommentar: `shc_jung_v.wareneingang2`, `shc_sup_e.S120_ReceiveArticleOrder`). Dazu `WareneingangOnDemand`
+    (neuer WE-Vorgang zu einer Bestellnummer, 08/2023), `WareneingangUngeplant` (als Bestandskorrektur),
+    `BestellungSperre`; Hook nach erfolgreicher Buchung `UH_SHC_LVS_IN_007` (Aufgabe, Mandant, WE-Vorgang).
+  - Richtung SHC → LVS: `BestellungNeu`, `BestellPosNeu`, `BestellPosMengeAendern`, `BestellungLoeschen`,
+    `WareneingangNeu` (Vorerfassung übergeben).
+  - `T620LVS_POSITION` trägt u.a. `BESTELLUNGSNUMMER`, `BESTELLPOSITION`, `ARTIKELNUMMER`, `ARTIKELNUMMERLIEFERANT`,
+    `EAN`, `ISTMENGE`, `LIEFERSCHEINNUMMER/-DATUM`, `LIEFERANT`, `CHARGE`, `SERIENNUMMER`, `VORGANGSNUMMER_WE`.
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.

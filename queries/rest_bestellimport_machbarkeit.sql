@@ -3,9 +3,10 @@
 --           Konzept: shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md
 -- Mandant:  BS (B. Schmitt, MANR 30 und 70; Artikelstamm unter 30). Ohne Schema-Präfix – im Schema BS anmelden. Abfragen auf ALL_OBJECTS/
 --           ALL_SOURCE filtern mit owner = user (= angemeldetes Schema).
--- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema BS angenommen, noch zu bestätigen): alle Packages vorhanden und VALID,
+-- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema BS): alle Packages vorhanden und VALID,
 --           Ergebnis in schema/NOTES.md. Schritt 2 am 2026-12-16 ausgeführt: nichts "wrapped", alle neun Packages
---           lesbar. Schritte 3-11 ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
+--           lesbar. Schritt 4 (Spezifikationen) am 2026-12-16 ausgeführt und gelesen. Schritt 4b und
+--           die übrigen Schritte ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -52,6 +53,26 @@ select name, line, text
    and name in ('SHC_UTL_HTTP', 'SHC_LVS_IN', 'SHC_LVS_AUFGABEN')
    and type = 'PACKAGE'
  order by name, line;
+
+-- 4b) Body von SHC_LVS_IN komplett (als CSV exportieren): wie legt pAnlageBestellungSHC die Bestellung an,
+--     wie bucht Wareneingang? (Nicht ins Repo legen – nur im Scratchpad auswerten.)
+select line, text
+  from all_source
+ where owner = user
+   and name = 'SHC_LVS_IN'
+   and type = 'PACKAGE BODY'
+ order by line;
+
+-- 4c) Ist die LVS-Schnittstelle eingerichtet? Welche Aufgaben laufen?
+select manr, lvs, lvsnummer, lanr, bezeichnung, wsdl_sart, sac, prozessmodus
+  from t620lvs_parameter
+ order by manr, lvs, lvsnummer;
+
+select lvs, lvsnummer, aufgabenkennung, richtung, status,
+       count(*) as anzahl, min(eingangsdatum) as von, max(eingangsdatum) as bis
+  from t620lvs_kopf
+ group by lvs, lvsnummer, aufgabenkennung, richtung, status
+ order by lvs, lvsnummer, aufgabenkennung, richtung, status;
 
 -- 5) Oracle-Version (JSON_TABLE gibt es ab 12.1.0.2)
 select banner from v$version;

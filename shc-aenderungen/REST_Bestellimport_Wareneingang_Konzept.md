@@ -23,14 +23,14 @@ Sonderfälle. Der Aufruf der Standard-Buchungsroutine (Vorbild: `SHC_LVS_IN`) wi
 | Teil | Einschätzung | Begründung |
 |---|---|---|
 | REST-Abruf aus der Datenbank | **machbar**, Baustein vorhanden | Package `SHC_UTL_HTTP` mit Protokoll `T401HTTPREQ` (im Schema `SHC` 16 Zeilen → wird benutzt), Zugangsdaten in `T611WSDL` |
-| Bestellung anlegen | **machbar**, Weg noch zu bestätigen | Kein fertiger Bestellimport gefunden. Eigenes Import-Package, das das Standard-Package `SHC_EK001` aufruft – nach dem Muster von `SHC043` (LogiCAL-Import, ruft `SHC_AB001` auf) |
+| Bestellung anlegen | **machbar**, Standardroutine gefunden | `SHC_LVS_IN.pAnlageBestellungSHC` legt Bestellungen aus Daten eines fremden Systems an (neu seit 03/2026). Eignung für normale Bestellungen noch am Quelltext zu prüfen; Rückfallweg: eigenes Package, das `SHC_EK001` aufruft |
 | Ware zubuchen, vom Benutzer bestätigt | **machbar** | Wareneingangsvorgang vorbereiten, Benutzer verbucht in EK010. Dafür gibt es schon zwei Standardwege (Lieferavis, MDE) |
-| Ware vollautomatisch zubuchen | **bedingt machbar**, größtes Risiko | Die Buchung schreibt Bestand, Durchschnittspreis, Statistik, Rückstandszuteilung, Chargen. Nur über die Standard-Buchungsroutine, nie mit eigenen `INSERT`/`UPDATE` |
-| Fertige Standardfunktion von SHC | **unklar** – bei SHC anfragen | Es gibt Tabellen für „externe Bestellvorschläge über REST“ (`T130BEVO_EXTERN`) und eine allgemeine LVS-Schnittstelle mit Wareneingang; beide im Schema `SHC` leer |
+| Ware vollautomatisch zubuchen | **machbar**, Standardroutine gefunden | `SHC_LVS_IN.Wareneingang` legt den Vorgang an, trägt die gemeldeten Mengen ein und löst die Buchung aus. Offen: Einrichtung/Lizenz der LVS-Schnittstelle bei BS, Verhalten bei Sonderartikeln |
+| Fertige Standardfunktion von SHC | **teilweise** – bei SHC anfragen | Die allgemeine LVS-Schnittstelle bringt beide Verarbeitungen mit, aber keinen Adapter für die REST-API des Kunden. Den Adapter müssten wir (oder SHC) schreiben |
 
-Kurz: Es gibt **kein fertiges Werkzeug**, das beides zusammen erledigt, aber fast alle Einzelteile sind in SHCWare
-vorhanden. Eine eigene Lösung ist realistisch, wenn sie die Standard-Packages aufruft statt Belegtabellen direkt
-zu beschreiben.
+Kurz (Stand nach Prüfschritt 3): SHCWare bringt mit der **allgemeinen LVS-Schnittstelle** Standardroutinen für
+beide Teile mit – Bestellung anlegen und Wareneingang buchen. Es fehlt nur der Adapter, der die REST-API abruft
+und die Daten als „Aufgaben“ an diese Schnittstelle übergibt. Das ist der bevorzugte Weg (Abschnitt 4, Weg B).
 
 ## 3. Vorhandene Bausteine in SHCWare
 
@@ -78,7 +78,7 @@ zu beschreiben.
 - Bekannte Packages: `SHC_EK010_3` (u.a. Exit `FUELL_T147ZUG`, Konstante `DIAS/VERFNEGA`), `SHC_EK010_6`,
   `EK010_4` (Rückstandszuteilung).
 
-### 3.4 Auf der Datenbank bestätigt (16.12.2026, Prüfschritt 1; Schema `BS` angenommen, noch zu bestätigen)
+### 3.4 Auf der Datenbank bestätigt (16.12.2026, Schema `BS`)
 - Alle genannten Packages sind vorhanden und gültig: `SHC_UTL_HTTP`, `SHC_EK001` (mit `_I`, `_L`), `SHC_EK001V`,
   `SHC_EK010` (mit `_1` … `_10`), `SHC_EDIFACT`, `SHC027`.
 - Die **LVS-Schnittstelle ist vollständig installiert** (`SHC_LVS_IN`, `SHC_LVS_OUT`, `SHC_LVS_AUFGABEN` und
@@ -87,6 +87,16 @@ zu beschreiben.
 - Es gibt „User-Hooks“ (`UH_…`, z.B. `UH_T141BEK_LVS_001`, `UH_SHC_EK010_3_001`) als zweiten Erweiterungsweg
   neben den User-Exits.
 - `SHC043` (LogiCAL-Import) gibt es in diesem Schema nicht; als Vorbild bleibt `SHC027`.
+- Prüfschritt 3 (Spezifikationen gelesen):
+  - `SHC_UTL_HTTP.fRequest_T611Wsdl(Mandant, Satzart, …)` ruft eine URL mit den Zugangsdaten aus `T611WSDL` auf;
+    Methoden GET/POST/PUT/PATCH/DELETE, eigene Header, Antwort als CLOB, Protokoll in `T401HTTPREQ`.
+  - **`SHC_LVS_IN.pAnlageBestellungSHC`**: „Das LVS erstellt in der SHCWare Bestellungen (pro Lieferant eine)“,
+    Stand 10.03.2026. Angelegt wird die Aufgabe über `SHC_LVS_AUFGABEN.fAnlageBestellungSHC`.
+  - **`SHC_LVS_IN.Wareneingang`**: „Das LVS meldet/bestätigt einen Wareneingang … In den WE-Vorgang werden die
+    gemeldeten Mengen eingetragen und dann eine Buchung ausgelöst.“ Aufgabe über
+    `SHC_LVS_AUFGABEN.WareneingangRueckmeldung`; dazu `WareneingangOnDemand` und `WareneingangUngeplant`.
+  - Übergabeformat: eine Zeile `T620LVS_KOPF` plus Positionen `T620LVS_POSITION` (Bestellnummer/-position, Artikel,
+    Lieferanten-Artikelnummer, EAN, Ist-Menge, Lieferschein, Lieferant, Charge, Seriennummer).
 - Prüfschritt 2: Der **Quelltext aller neun geprüften Packages ist lesbar** (nicht verschlüsselt), darunter
   `SHC_EK001`, `SHC_EK010`, `SHC_LVS_IN`, `SHC_UTL_HTTP`. Der Aufruf für „Bestellung anlegen“ und „Wareneingang
   verbuchen“ lässt sich also aus dem Code herleiten.
@@ -99,7 +109,17 @@ Anfrage an SHC: Gibt es ein Modul für den Import von Bestellungen über REST (U
 Vorteil: releasefest, Wartung bei SHC. Nachteil: Lizenz/Kosten, passt nur, wenn das fremde System das
 SHC-Format bedienen kann.
 
-### Weg B – Eigene Lösung in der Datenbank (Empfehlung, falls A nicht passt)
+### Weg B – Eigener Adapter auf der LVS-Schnittstelle (bevorzugt seit Prüfschritt 3)
+Die REST-API wird wie ein weiteres „Lagersystem“ angebunden: Unser Package ruft die API ab
+(`SHC_UTL_HTTP.fRequest_T611Wsdl`), zerlegt das JSON und legt je Bestellung bzw. je Wareneingang eine **Aufgabe**
+an (`SHC_LVS_AUFGABEN.fAnlageBestellungSHC`, `…WareneingangRueckmeldung`). Anlegen und Buchen übernimmt der
+Standard (`SHC_LVS_IN`), inklusive Status und Fehlertext je Aufgabe in `T620LVS_KOPF`. Die Schritte 2–3 unten
+(Zwischentabellen, Prüfen/Zuordnen) bleiben, Schritt 4–5 entfallen zugunsten der Standardroutinen.
+Zu klären: Ist die LVS-Schnittstelle bei BS eingerichtet bzw. lizenziert (`T620LVS_PARAMETER`)? Passt
+`pAnlageBestellungSHC` für normale Bestellungen (Kommentar nennt Retouren als Beispiel; Bestellart, Preise)?
+Trägt SHC einen fremden Adapter mit?
+
+### Weg B2 – Eigene Lösung ohne LVS-Schnittstelle (Rückfallweg)
 
 ```
  REST-API ──(1) Abrufjob──▶ Rohdaten ──(2) Zerlegen──▶ Zwischentabellen ──(3) Prüfen/Zuordnen
