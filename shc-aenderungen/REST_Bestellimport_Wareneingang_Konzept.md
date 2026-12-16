@@ -196,11 +196,41 @@ Der eigene Code übernimmt nur diese Aufruffolge der öffentlichen Routinen, kei
    Fehler), Fehlerliste als Abfrage oder Mail an den Einkauf, optional Rückmeldung der SHCWare-Bestellnummer an
    die API.
 
-### Weg C – Dienst außerhalb der Datenbank
-Kleines Programm auf einem Server holt die Daten von der API und schreibt sie in dieselben Zwischentabellen
-(Schritte 3–6 wie Weg B) oder erzeugt Dateien für den EDI-Import. Sinnvoll, wenn die Datenbank nicht ins Internet
-darf, die API aufwendig ist (OAuth-Abläufe, Seitenweise-Abruf, Webhooks) oder der Kunde schon eine
-Integrationsplattform betreibt. Nachteil: ein weiteres System zu betreiben.
+### Weg C – Eigener C#-Dienst + eigenes PL/SQL-Package (**Arbeitsstand seit 16.12.2026**)
+Vorschlag M. Metzler, nachdem sich zeigte, dass HTTPS aus der Datenbank bei BS nicht eingerichtet ist (Wallet-Fehler
+`ORA-28759`, `T611WSDL` leer). Der Dienst übernimmt alles, was mit der Außenwelt zu tun hat; die Fachlogik bleibt
+im Package, weil sie die SHC-Packages aufruft.
+
+| Aufgabe | C#-Dienst | PL/SQL-Package (eigen) |
+|---|---|---|
+| Zeitsteuerung (z.B. alle 15 Minuten) | ja | – |
+| REST-Abruf, Anmeldung (API-Key/OAuth), Seitenweise-Abruf, Wiederholung bei Fehlern | ja | – |
+| JSON zerlegen, in Zwischentabellen schreiben (Rohdaten + Felder), Dubletten über Fremd-ID verhindern | ja | – |
+| Lieferant/Artikel/Lager zuordnen und prüfen | – | ja |
+| Bestellung anlegen (`SHC_EK001`, `SHC_EK001_I`) | – | ja |
+| Wareneingang bilden und buchen (`SHC_EK010_1/_3/_4`) | – | ja |
+| Status/Fehlertext je Satz | liest | schreibt |
+| Rückmeldung an die API (Bestellnummer, gebucht) | ja | – |
+| Fehlerbenachrichtigung (Mail), Protokoll | ja | – |
+
+Regeln für die Schnittstelle Dienst ↔ Datenbank:
+- Der Dienst ruft **eine grobe Prozedur je Vorgang** auf („verarbeite Bestellung X“, „verarbeite Wareneingang Y“),
+  nicht die einzelnen Schritte. `SHC_EK001` hält seinen Zustand in Package-Variablen der Datenbanksitzung; die
+  ganze Aufruffolge muss in einem Aufruf laufen.
+- Jede Prozedur setzt die Sitzung selbst (`SHC_Session.set_Sac`/`set_betr`) und beginnt mit
+  `shc_ek001.ResetBestellung` – bei wiederverwendeten Verbindungen (Connection-Pool) steht sonst alter Zustand im
+  Package.
+- Der SHC-Code schreibt zwischendurch fest (`COMMIT` z.B. nach `Fill_T628Wepo`). Der Dienst kann deshalb keine
+  eigene Transaktion um alles legen; Wiederanlauf läuft über den Status je Satz (neu → Bestellung angelegt →
+  Wareneingang gebildet → gebucht / Fehler).
+- Der Dienst schreibt nie selbst in SHCWare-Tabellen, nur in die eigenen Zwischentabellen.
+
+Vorteile: kein Oracle-Wallet, keine Netzwerkfreigabe der Datenbank, `SHC_UTL_HTTP` wird nicht gebraucht (Lizenzfrage
+für den Abruf entfällt ganz), Anmeldung und JSON sind in C# einfacher, die Oracle-Version spielt dafür keine Rolle.
+Preis: ein weiteres Programm, das auf einem Server mit Internet- und Datenbankzugang laufen, überwacht und
+aktualisiert werden muss; Zugangsdaten für API und Datenbank liegen in dessen Konfiguration.
+Zu klären: Server/Betrieb des Dienstes, Datenbankbenutzer des Dienstes (Schema `BS` selbst oder eigener Benutzer
+mit Rechten auf Zwischentabellen und Package).
 
 ### Nicht empfohlen
 Direktes `INSERT` in `T141BEK`/`T146BEP` (108 bzw. 83 Spalten, viele Folgetabellen) und erst recht in

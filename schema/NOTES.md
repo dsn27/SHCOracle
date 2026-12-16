@@ -385,7 +385,8 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   an `https://apex.shcom.de`, täglich ca. 19:48 vom 01.12. bis 15.12.2026 (offenbar ein nächtlicher SHC-Job), alle
   ohne HTTP-Status mit **`ORA-28759: Fehler beim Öffnen von Datei`** = Oracle-Wallet (Zertifikatsspeicher) nicht
   lesbar/nicht vorhanden. Sonst keine Ziele. Ob die Netzwerkfreigabe (ACL) passt, lässt sich daraus nicht ablesen.
-  Im Schema `SHC` stehen laut Statistik 16 Zeilen – vermutlich derselbe Job.
+  Im Schema `SHC` stehen laut Statistik 16 Zeilen – vermutlich derselbe Job. **`T611WSDL` ist bei BS leer**
+  (2026-12-16) – kein Webservice eingerichtet; woher der SHC-Job sein Wallet nimmt, ist ungeprüft.
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.

@@ -11,7 +11,8 @@
 --           kein Treffer in HTTP-/EK-/LVS-Packages). Schritt 4a3 ausgeführt (kein Lizenzbezug in EK-/LVS-Packages, SHC_UTL_HTTP
 --           verweist 5x auf Modul DATAEXPORT). Schritt 4a4 ausgeführt (fRequest/fRequest_T611Wsdl ohne Lizenzbezug).
 --           Schritt 3 ausgeführt (nur apex.shcom.de, alle 15 Aufrufe ORA-28759).
---           Übrige Schritte (3b, 4c, 5-11) ENTWURF. Schritt für Schritt,
+--           Schritt 3b ausgeführt (T611WSDL bei BS leer). Arbeitsstand jetzt:
+--           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
