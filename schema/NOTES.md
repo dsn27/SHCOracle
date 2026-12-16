@@ -196,7 +196,10 @@ je Mandant ein Schema.
       **Konstante `BE_VORSCHLAG = 'J'`** (Programmparameter, HD 237035), Kollegenlager, Positionslieferant ≠
       `T051ART.KRNR`, Kundenwunschtermin > heute + 14 Tage, EDI-Angebotsnr., Satz in `T088KL`, Bauprodukt mit
       Hersteller, Auftragsart `T012AART.PA100 = 'M'` (Abruf). Ein aus der Dispo gesetztes `-1` bleibt stehen.
-    - Noch offen: Stand `T075LAG.BEME/RUME` des Artikels gegen offene `T146BEP`/`T088RUE` und Wert von `BE_VORSCHLAG`.
+    - Lagerstamm geprüft (Lager 72): `BEME = 5`, `RUME = 3` (= Summe `T088RUE.MENGE`), 4 offene `T146BEP`-Positionen
+      mit zusammen 6 Stück → Formel ergibt bei jedem neuen Auftrag > 0, die `-2` ist **programmgemäß** (weitere
+      offene Bestellungen decken den Bedarf rechnerisch). „Offen“ = `T146BEP.STAT` nicht `E`/`L` (Annahme);
+      Differenz 5 ↔ 6 und Wert von `BE_VORSCHLAG` noch nicht geklärt.
   - Join Rückstand → Bestellung (an 1 Zeile bestätigt): `T141BEK` über `MANR, BENR`; `T146BEP` über
     `MANR, BENR, PONR = T088RUE.BPOS`. Rückbezug stimmt: `T146BEP.AINR/APOS` = `T088RUE.AINR/AUFPOS`.
   - Artikelstamm war unauffällig (`BEWC = 'B'`, `FRN8` Einkaufssperre 0, Lieferant gefüllt) – erst Rückstände
