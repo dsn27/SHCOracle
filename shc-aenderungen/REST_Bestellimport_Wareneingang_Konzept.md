@@ -42,6 +42,11 @@ temporär frei; BS hat DATAEXPORT registriert. Betroffen sind nur `fPrintRespons
 der REST-Eingang `pRest_ReceiveData`; **`fRequest` und `fRequest_T611Wsdl` haben keinen Lizenzbezug.**
 Ergebnis: Der geplante Weg (Abruf mit `fRequest_T611Wsdl`, Bestellung über `SHC_EK001`, Wareneingang über
 `SHC_EK010_x`) berührt technisch kein lizenzpflichtiges Modul. Das ersetzt keine vertragliche Auskunft von SHC.
+**HTTPS aus der Datenbank (16.12.2026):** Bei BS gibt es bisher nur einen nächtlichen Aufruf von SHC an
+`https://apex.shcom.de`, und der scheitert seit mindestens 01.12.2026 jeden Tag mit `ORA-28759` (Oracle-Wallet
+nicht lesbar). **Ausgehendes HTTPS ist also nicht eingerichtet.** Voraussetzung für Weg B/B2: Wallet mit den
+Zertifikaten der Ziel-API und Netzwerkfreigabe (ACL) durch den Datenbank-Administrator bzw. SHC – oder der Weg
+über den SHC-Proxy (`inEnforceShcProxy`, `T611WSDL.PROXY`/`SSL_…`) bzw. Weg C (Dienst außerhalb der Datenbank).
 **Updates (M. Metzler, 16.12.2026):** Eigene Packages bleiben bei SHCWare-Updates erhalten. SHC garantiert nicht,
 dass ihre Packages unverändert bleiben – das wird in Kauf genommen. Folge: nach jedem Update prüfen, ob das
 eigene Package noch `VALID` ist, und einen Testlauf (eine Bestellung, ein Wareneingang) machen.

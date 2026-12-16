@@ -10,7 +10,8 @@
 --           Betrieb 30, nichts zu LVS/Einkauf/HTTP). Schritt 4a2 am 2026-12-16 ausgeführt (Prüfroutine in SHC_SESSION,
 --           kein Treffer in HTTP-/EK-/LVS-Packages). Schritt 4a3 ausgeführt (kein Lizenzbezug in EK-/LVS-Packages, SHC_UTL_HTTP
 --           verweist 5x auf Modul DATAEXPORT). Schritt 4a4 ausgeführt (fRequest/fRequest_T611Wsdl ohne Lizenzbezug).
---           Übrige Schritte (3, 4c, 5-11) ENTWURF. Schritt für Schritt,
+--           Schritt 3 ausgeführt (nur apex.shcom.de, alle 15 Aufrufe ORA-28759).
+--           Übrige Schritte (3b, 4c, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -52,7 +53,11 @@ select regexp_substr(url, '^https?://[^/?]+') as ziel,
  order by letzter desc;
 
 -- 3b) Eingerichtete Webservices (ohne Passwörter/Schlüssel)
-select manr, sart, baseurl, wuser, walletpath, proxy, wsart, access_token_expiration
+select manr, sart,
+       regexp_substr(baseurl, '^https?://[^/?]+') as ziel,
+       walletpath,
+       case when walletpass is not null then 'ja' else 'nein' end as wallet_passwort_gesetzt,
+       proxy, ssl_ca_path, ssl_cert_path, wsart
   from t611wsdl
  order by manr, sart;
 
