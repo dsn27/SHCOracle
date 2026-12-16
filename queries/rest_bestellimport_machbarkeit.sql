@@ -9,7 +9,8 @@
 --           und gelesen. Schritt 4a am 2026-12-16 ausgeführt (T000MOD leer, T000SER 25 Module unter
 --           Betrieb 30, nichts zu LVS/Einkauf/HTTP). Schritt 4a2 am 2026-12-16 ausgeführt (Prüfroutine in SHC_SESSION,
 --           kein Treffer in HTTP-/EK-/LVS-Packages). Schritt 4a3 ausgeführt (kein Lizenzbezug in EK-/LVS-Packages, SHC_UTL_HTTP
---           verweist 5x auf Modul DATAEXPORT). Übrige Schritte (4a4, 4c, 3, 5-11) ENTWURF. Schritt für Schritt,
+--           verweist 5x auf Modul DATAEXPORT). Schritt 4a4 ausgeführt (fRequest/fRequest_T611Wsdl ohne Lizenzbezug).
+--           Übrige Schritte (3, 4c, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -38,10 +39,17 @@ select name, type, line, text
  order by name, type, line;
 
 -- 3) Wird HTTP aus der Datenbank schon benutzt? Wohin, mit welchem Ergebnis?
-select requestid, request_date, request_method, url, http_status_code,
-       request_content_type, response_content_type, exception_code, exception_message
+--    Verdichtet je Zielrechner; die URL wird auf den Rechnernamen gekürzt (keine Schlüssel in der Ausgabe).
+select regexp_substr(url, '^https?://[^/?]+') as ziel,
+       request_method,
+       http_status_code,
+       count(*)          as anzahl,
+       min(request_date) as erster,
+       max(request_date) as letzter,
+       max(exception_message) as letzte_fehlermeldung
   from t401httpreq
- order by request_date desc;
+ group by regexp_substr(url, '^https?://[^/?]+'), request_method, http_status_code
+ order by letzter desc;
 
 -- 3b) Eingerichtete Webservices (ohne Passwörter/Schlüssel)
 select manr, sart, baseurl, wuser, walletpath, proxy, wsart, access_token_expiration

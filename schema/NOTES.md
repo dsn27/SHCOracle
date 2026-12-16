@@ -376,8 +376,11 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   Suche nach `LICEN`/`LIZENZ` (BS, 2026-12-16): **kein Treffer in `SHC_EK001%`, `SHC_EK010%`, `SHC_LVS%`**;
   `SHC_UTL_HTTP` Body ruft an 5 Stellen (Z. 1967, 2025, 2095, 2170, 2889) `SHC_Lizenz.pAllowTempModulSerial(…,
   'DATAEXPORT', …)` auf („damit das Modul immer mind. temporär lizenziert ist“) – das Package schaltet sich das
-  Modul DATAEXPORT also selbst frei (vermutlich in den `…_SqlData`-Routinen und im REST-Eingang; welche Routinen
-  genau, noch offen). BS hat DATAEXPORT ohnehin registriert.
+  Modul DATAEXPORT also selbst frei. Zuordnung über die Routinen-Übersicht des Bodys (BS, 2026-12-16):
+  Z. 1967/2025 = `fPrintResponse_SqlData`, Z. 2095/2170 = `fRequest_SqlData`, Z. 2889 = `pRest_ReceiveData`
+  (REST-Eingang). **`fRequest` (Z. 1041–1646) und `fRequest_T611Wsdl` (Z. 1647–1951) haben keinen Lizenzbezug.**
+  BS hat DATAEXPORT ohnehin registriert. Weitere Routinen im Body: `Delegate`, `TestReceiver`, `Test`,
+  `pRest_CreateWebservices[_OAuth|Headers]`.
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.

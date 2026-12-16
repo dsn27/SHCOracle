@@ -38,7 +38,10 @@ BS keine Registrierung – ein weiterer Grund, sie nicht zu verwenden. Die Liste
 **Lizenzprüfung im Quelltext (16.12.2026):** In `SHC_EK001%` und `SHC_EK010%` gibt es keinen Lizenzbezug. Die
 Modulprüfung von SHCWare läuft beim Programmstart der Masken (`SHC_SESSION.fDoInitDefaultForm`), nicht beim Aufruf
 von Packages. `SHC_UTL_HTTP` verweist an fünf Stellen auf das Modul DATAEXPORT und gibt es sich dort selbst
-temporär frei; BS hat DATAEXPORT registriert. Offen: ob der einfache Abruf (`fRequest`) davon berührt ist.
+temporär frei; BS hat DATAEXPORT registriert. Betroffen sind nur `fPrintResponse_SqlData`, `fRequest_SqlData` und
+der REST-Eingang `pRest_ReceiveData`; **`fRequest` und `fRequest_T611Wsdl` haben keinen Lizenzbezug.**
+Ergebnis: Der geplante Weg (Abruf mit `fRequest_T611Wsdl`, Bestellung über `SHC_EK001`, Wareneingang über
+`SHC_EK010_x`) berührt technisch kein lizenzpflichtiges Modul. Das ersetzt keine vertragliche Auskunft von SHC.
 **Updates (M. Metzler, 16.12.2026):** Eigene Packages bleiben bei SHCWare-Updates erhalten. SHC garantiert nicht,
 dass ihre Packages unverändert bleiben – das wird in Kauf genommen. Folge: nach jedem Update prüfen, ob das
 eigene Package noch `VALID` ist, und einen Testlauf (eine Bestellung, ein Wareneingang) machen.
