@@ -14,6 +14,9 @@ Kunden noch nicht geprüft**. Die Prüfschritte stehen in `queries/rest_bestelli
    Bestand in `T075LAG`).
 
 Offen ist vor allem, **wodurch die Zubuchung ausgelöst wird** – davon hängt der Aufwand am stärksten ab (Abschnitt 6).
+Stand 16.12.2026 (M. Metzler): Auslöser noch nicht definiert, Ziel ist **„so automatisch wie möglich“**. Damit ist
+die automatische Verbuchung (Stufe 2 in Abschnitt 4) das Ziel; Stufe 1 bleibt Einstieg und Rückfallweg für
+Sonderfälle. Der Aufruf der Standard-Buchungsroutine (Vorbild: `SHC_LVS_IN`) wird zum wichtigsten Prüfpunkt.
 
 ## 2. Ergebnis der Machbarkeitsprüfung (vorläufig)
 
