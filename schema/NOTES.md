@@ -324,6 +324,36 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     `WareneingangNeu` (Vorerfassung übergeben).
   - `T620LVS_POSITION` trägt u.a. `BESTELLUNGSNUMMER`, `BESTELLPOSITION`, `ARTIKELNUMMER`, `ARTIKELNUMMERLIEFERANT`,
     `EAN`, `ISTMENGE`, `LIEFERSCHEINNUMMER/-DATUM`, `LIEFERANT`, `CHARGE`, `SERIENNUMMER`, `VORGANGSNUMMER_WE`.
+- **Aufrufmuster der Einkaufs-Packages ohne Maske** (aus Body `SHC_LVS_IN`, BS, 11.649 Zeilen, gelesen 2026-12-16 –
+  so ruft SHC selbst die Basis-Packages aus einem Job auf; **noch nicht selbst ausgeführt**):
+  - Sitzung: `SHC_Session.set_Sac(<SACNR>)`, `SHC_Session.set_betr(<MANR>)` (weitere: `set_lanr`, `set_apl`).
+  - **Bestellung** (`pAnlageBestellungSHC`, Z. 11437 ff.): `shc_ek001.ResetBestellung` →
+    `shc_ek001.InitBestellung(inBetrieb, inLager, inLieferant, inBart, inBestellung => 0, inBlas => null, inRecnum => null)`
+    (0 = ok) → Nummer über `shc_ek001_i.Get_T141BEK_BENR` → je Position
+    `shc_ek001.InitPosition(inBetrieb, inBestellung, inPosition => 0, inArtikel, inRecnum => null)`,
+    Menge `shc_ek001_i.Set_T146BEP_BEME(<Menge>, <outFehlertext>)` (Boolean), `shc_ek001.SavePosition` (0 = ok;
+    bei Fehler `ResetPosition`) → `shc_ek001.AbschlussBestellung` (0 = ok). Weitere Setter in `SHC_EK001_I`
+    (`Set_T146BEP_BREKP`, `_LIME`, `_RUME`, `_STAT`, `Set_T141BEK_WERTKZ`, `_BUSY`); außerdem `SaveKopf`,
+    `UpdateStatusPosition`, `UnlockBestellung`, `Loesche_Bezug`, `bestellung_parken(<Text>)`.
+  - Die Standardroutine `pAnlageBestellungSHC` selbst übergibt **nur Artikel und Menge** (kein Preis, kein Termin,
+    keine Fremdnummer), nimmt die Bestellart aus `T620LVS_KOPF.AUFTRAGSART` (im Code als TODO markiert), **parkt**
+    die Bestellung und schickt eine Mail (Konstante `DIAS/LVS_EMAIL_BESTAND`) – also für Nacharbeit von Hand gedacht.
+  - **Wareneingangsvorgang** (`WareneingangNeu`, Z. 3884 ff.): `SHC_Ek010_1.Clear_Row_T625Wek`,
+    `Bilde_Vorgangsnummer`, `Set_T625Wek_Manr/_Lanr/_SAC/_Buda/_Bemerkung`, `Insert_T625Wek` (0 = ok) →
+    `INSERT` in `T626BENR` (`VORGANG, MANR, BENR`, `STATUS` = Abruf) → Lieferschein `Clear_Row_T627Lsnr`,
+    `Set_T627Lsnr_LsId(Bilde_Lsid(<Vorgang>))`, `_Lsnr`, `_Lsdat` (darf nicht leer sein), `_Manr`, `_Lanr`, `_Benr`,
+    `_Vorgang`, `Insert_T627Lsnr` → **`SHC_Ek010_3.Fill_T628Wepo(<Vorgang>, <BENR>)`** legt die WE-Positionen aus
+    den Bestellpositionen an.
+  - **Mengen und Buchung** (`WeMengenEintragen` Z. 4222 ff., `Wareneingang` Z. 4997 ff.):
+    `SHC_Ek010_3.Teilmenge_Eintragen(<Vorgang>, <WE-Position>, <Menge>)` (0 = Menge wie bestellt, 1 = Teillieferung,
+    2 = mehr als erwartet; `Liefermenge_Eintragen` ist seit 05/2022 stillgelegt), Seriennummern per `INSERT` in
+    `T628SN`, `T625WEK.STATUS = '1'`, `SHC_Ek010_1.Set_T625Wek_Vorgang(<Vorgang>)`, dann
+    **`SHC_EK010_3.Vorgang_Buchen(<Vorgang>, 'ORZ')`** – Rückgabe leer = gebucht, sonst Fehlertext (dann `ROLLBACK`
+    und `T628WEPO.TEILMENGE`/`STATUS` zurücksetzen). `'ORZ'` = ohne Rückstandszuteilung; die läuft getrennt über
+    `T631RZ` (`STATUS`, `ZLAUF`, `VORGANG_WE`) und `SHC_EK010_4.Zuteilung(MANR, LANR, SAC, <Lauf>)`.
+    Nullmengen werden nicht gebucht.
+  - Fehlerprotokoll in SHC-Code: `shc_utl_logging.pDbLog_PlsqlException`; Artikel-Betrieb: `shc_util.Get_BetArt(MANR)`.
+  - **Kein Lizenzhinweis** im Body von `SHC_LVS_IN` (Suche nach `T000…`, Lizenz, Registrier, Serial ohne Treffer).
 - **Lizenz/Registrierung (aus Kommentaren, auf DB ungeprüft):** `T000MOD` = „Registrierpflichtige Module in SHCware“
   (`MODUL`, `BEZEICHNUNG`), `T000SER` = Seriennummer je `BETRIEB`/`MODUL` („ein Modul ist nur in Verbindung mit einer
   Registriernummer gültig“), `T000REG` = Registrierung je `BETRIEB`/`APPLIKATION` (Anzahl Benutzer/Betriebe/Lager,

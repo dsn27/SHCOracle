@@ -5,8 +5,8 @@
 --           ALL_SOURCE filtern mit owner = user (= angemeldetes Schema).
 -- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema BS): alle Packages vorhanden und VALID,
 --           Ergebnis in schema/NOTES.md. Schritt 2 am 2026-12-16 ausgeführt: nichts "wrapped", alle neun Packages
---           lesbar. Schritt 4 (Spezifikationen) am 2026-12-16 ausgeführt und gelesen. Schritt 4b und
---           die übrigen Schritte ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
+--           lesbar. Schritt 4 (Spezifikationen) und 4b (Body SHC_LVS_IN) am 2026-12-16 ausgeführt
+--           und gelesen. Übrige Schritte (4a, 4a2, 4c, 3, 5-11) ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 

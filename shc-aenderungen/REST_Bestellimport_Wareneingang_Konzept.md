@@ -24,6 +24,15 @@ SHC bzw. aus dem Vertrag), ist Weg B gesperrt und **Weg B2** (eigenes Package au
 Packages der ohnehin genutzten Programme EK001/EK010) der Arbeitsstand. Eigener Code darf SHC-Quelltext nicht
 kopieren und keine Lizenzprüfung umgehen.
 
+**Stand nach Prüfschritt 4 (Body `SHC_LVS_IN` gelesen):** Die LVS-Routinen rufen ihrerseits nur die
+Basis-Packages der Programme EK001/EK010 auf (`SHC_EK001`, `SHC_EK001_I`, `SHC_EK010_1`, `SHC_EK010_3`,
+`SHC_EK010_4`). Damit ist belegt, dass sich Bestellanlage und Wareneingangsbuchung **ohne Maske aus einem Job**
+aufrufen lassen – wir brauchen die LVS-Schnittstelle nicht. Die Standardroutine `pAnlageBestellungSHC` würde
+ohnehin nicht passen: Sie übergibt nur Artikel und Menge (kein Preis, kein Termin, keine Fremdnummer) und
+parkt die Bestellung zur Nacharbeit. **Empfehlung: Weg B2 – eigenes Package direkt auf den Basis-Packages.**
+Ein Lizenzhinweis steht weder in den Spezifikationen noch im Body von `SHC_LVS_IN`; ob die Basis-Packages aus
+eigenem Code aufgerufen werden dürfen und Updates überstehen, ist mit SHC zu klären.
+
 ## 2. Ergebnis der Machbarkeitsprüfung (vorläufig)
 
 | Teil | Einschätzung | Begründung |
@@ -125,7 +134,17 @@ Zu klären: Ist die LVS-Schnittstelle bei BS eingerichtet bzw. lizenziert (`T620
 `pAnlageBestellungSHC` für normale Bestellungen (Kommentar nennt Retouren als Beispiel; Bestellart, Preise)?
 Trägt SHC einen fremden Adapter mit?
 
-### Weg B2 – Eigene Lösung ohne LVS-Schnittstelle (Rückfallweg)
+### Weg B2 – Eigene Lösung ohne LVS-Schnittstelle (**empfohlen**)
+Aufrufmuster aus dem SHC-Code (Details in `schema/NOTES.md`, Abschnitt „Schnittstellen-Bausteine“):
+- Sitzung setzen: `SHC_Session.set_Sac`, `SHC_Session.set_betr`.
+- Bestellung: `shc_ek001.ResetBestellung` → `InitBestellung` (Betrieb, Lager, Lieferant, Bestellart) → je Position
+  `InitPosition` (Artikel), Werte über `SHC_EK001_I.Set_T146BEP_…` (Menge, Preis), `SavePosition` →
+  `AbschlussBestellung`. Jeder Schritt meldet 0 = in Ordnung.
+- Wareneingang: Vorgang und Lieferschein über `SHC_EK010_1` anlegen, Positionen mit
+  `SHC_EK010_3.Fill_T628Wepo(Vorgang, Bestellnummer)` aus der Bestellung holen, Mengen mit
+  `Teilmenge_Eintragen` setzen, buchen mit `SHC_EK010_3.Vorgang_Buchen(Vorgang, 'ORZ')` (leere Rückgabe = gebucht,
+  sonst Fehlertext), danach Rückstandszuteilung über `SHC_EK010_4.Zuteilung`.
+Der eigene Code übernimmt nur diese Aufruffolge der öffentlichen Routinen, keinen SHC-Quelltext.
 
 ```
  REST-API ──(1) Abrufjob──▶ Rohdaten ──(2) Zerlegen──▶ Zwischentabellen ──(3) Prüfen/Zuordnen
