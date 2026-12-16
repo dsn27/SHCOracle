@@ -19,6 +19,9 @@ Mitarbeiter die Sperre aufhebt, soll der Auftrag über Status 4 hinausgehen.
 (Feld „Freigabesperre“ im Block „Änderungspositionen“, daneben „Grund“). Die Mail beantwortet die offenen Fragen
 (Auftragsarten) nicht und enthält keine Freigabe der Aufwandsschätzung.
 
+**Nachtrag (16.12.2026, über M. Metzler):** Branche **23** entfällt. Gültige Liste: **22, 43, 59, 64, 69**
+(282 Kunden, Stand 15.12.2026).
+
 ## Analyse
 
 - Die Fakturiersperre wird im Standard aus dem Kundenstamm vorbelegt: `LoadAuftragDefaults` setzt
@@ -88,9 +91,9 @@ Begin
     shc_ab001.row_t081auk.vang := null;
   end if;
 
-  -- <Kürzel> <Datum>: Fakturiersperre fuer Kunden der Branchen 22, 23, 43, 59, 64, 69 (Anfrage KBS 11.12.2026)
+  -- <Kürzel> <Datum>: Fakturiersperre fuer Kunden der Branchen 22, 43, 59, 64, 69 (Anfrage KBS 11.12.2026)
   -- Nur wenn noch keine Sperre/Porto-Regel aus dem Kundenstamm (T056AD.FAKTSP) vorbelegt ist.
-  if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '23', '43', '59', '64', '69')
+  if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '43', '59', '64', '69')
      and nvl(shc_ab001.row_t081auk.kzporto, 0) = 0 then
     shc_ab001.row_t081auk.kzporto  := 1;
     shc_ab001.row_t082auli.kzporto := 1;
@@ -109,8 +112,8 @@ Begin
     shc_ab001.row_t081auk.vang := null;
   end if;
 
-  /* 16.12.2026: Fakturier- und Freigabesperre fuer Kunden der Branchen 22, 23, 43, 59, 64, 69 (Anfrage KBS) */
-  if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '23', '43', '59', '64', '69') then
+  /* 16.12.2026: Fakturier- und Freigabesperre fuer Kunden der Branchen 22, 43, 59, 64, 69 (Anfrage KBS) */
+  if ltrim(trim(shc_ab001.row_t056ad.kdstat), '0') in ('22', '43', '59', '64', '69') then
     if nvl(shc_ab001.row_t081auk.kzporto, 0) = 0 then
       shc_ab001.row_t081auk.kzporto  := 1;
       shc_ab001.row_t082auli.kzporto := 1;
@@ -162,7 +165,7 @@ select k.ainr, k.adat, k.aart, k.stat, k.kdnr, a.kdstat,
     on l.manr = k.manr and l.ainr = k.ainr
  where k.manr = 46
    and k.adat >= trunc(sysdate)
-   and a.kdstat in ('22', '23', '43', '59', '64', '69')
+   and a.kdstat in ('22', '43', '59', '64', '69')
  order by k.ainr, l.lauf;
 ```
 
