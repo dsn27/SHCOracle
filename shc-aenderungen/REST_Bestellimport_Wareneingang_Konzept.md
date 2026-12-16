@@ -75,6 +75,16 @@ zu beschreiben.
 - Bekannte Packages: `SHC_EK010_3` (u.a. Exit `FUELL_T147ZUG`, Konstante `DIAS/VERFNEGA`), `SHC_EK010_6`,
   `EK010_4` (Rückstandszuteilung).
 
+### 3.4 Auf der Datenbank bestätigt (16.12.2026, Prüfschritt 1)
+- Alle genannten Packages sind vorhanden und gültig: `SHC_UTL_HTTP`, `SHC_EK001` (mit `_I`, `_L`), `SHC_EK001V`,
+  `SHC_EK010` (mit `_1` … `_10`), `SHC_EDIFACT`, `SHC027`.
+- Die **LVS-Schnittstelle ist vollständig installiert** (`SHC_LVS_IN`, `SHC_LVS_OUT`, `SHC_LVS_AUFGABEN` und
+  Adapter für neun Lagersysteme). Damit gibt es im Standard schon Code, der Wareneingänge aus Meldungen eines
+  fremden Systems verbucht – als Vorbild oder direkt nutzbar (Lizenz/Einrichtung mit SHC klären).
+- Es gibt „User-Hooks“ (`UH_…`, z.B. `UH_T141BEK_LVS_001`, `UH_SHC_EK010_3_001`) als zweiten Erweiterungsweg
+  neben den User-Exits.
+- `SHC043` (LogiCAL-Import) gibt es in diesem Schema nicht; als Vorbild bleibt `SHC027`.
+
 ## 4. Lösungswege
 
 ### Weg A – Standardfunktion von SHC (zuerst klären)

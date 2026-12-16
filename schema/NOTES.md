@@ -278,6 +278,16 @@ je Mandant ein Schema.
 ## Schnittstellen-Bausteine Einkauf/Wareneingang (aus Kommentaren, 2026-12-16 – **auf DB ungeprüft**)
 Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zubuchen“, Konzept in
 `shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Prüfabfragen in `queries/rest_bestellimport_machbarkeit.sql`.
+- **Auf DB bestätigt 2026-12-16** (`ALL_OBJECTS`, `owner = user`; Schema vom Benutzer noch nicht genannt): alle
+  `VALID`, Stand fast durchgehend 21.10.2026 (Releasestand), `SHC_UTL_HTTP` Body 05.11.2026.
+  Vorhanden: `SHC_UTL_HTTP`; `SHC_EK001` mit `_I` und `_L` (gleicher Aufbau wie `SHC_AB001`/`_I`/`_L`), `SHC_EK001V`;
+  `SHC_EK010`, `SHC_EK010_1` … `_10`, `_3Z`, `SHC_EK010R`/`_I`; `SHC_EDIFACT`, `SHC_EDIFACT_XML`; `SHC027`;
+  komplette LVS-Schnittstelle (`SHC_LVS`, `_IN`, `_OUT`, `_AUFGABEN`, `_UTIL`, Adapter `_CIM`, `_DIWA`, `_EUP`,
+  `_FEHR`, `_GEBHARDT`, `_KARDEX`, `_KASTO`, `_MARC`, `_SUP`). **Nicht** vorhanden: `SHC043` (gibt es nur in `HS`?),
+  kein Objekt mit `BEVO` im Namen.
+- **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
+  EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
+  Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.
 - **HTTP:** Package `SHC_UTL_HTTP` – `fRequest` (ausgehend, Protokoll `T401HTTPREQ`, im Schema `SHC` 16 Zeilen),
   `pRest_POST_ReceiveData` (eingehend, Protokoll `T401HTTPREC`, leer). Zugangsdaten je Webservice in `T611WSDL`
   (Basis-URL, Wallet, Proxy, OAuth-Felder), FTP in `T611FTP`. Jobs: View `SHC_SCHEDULER_JOBS`.

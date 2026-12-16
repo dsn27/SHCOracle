@@ -3,8 +3,9 @@
 --           Konzept: shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md
 -- Mandant:  noch offen. Ohne Schema-Präfix – im Schema des Mandanten anmelden. Abfragen auf ALL_OBJECTS/
 --           ALL_SOURCE filtern mit owner = user (= angemeldetes Schema).
--- Geprüft:  ENTWURF 2026-12-16 – noch keine Abfrage ausgeführt. Schritt für Schritt, je Schritt Ergebnis
---           zurückmelden. Nur lesend.
+-- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema noch nicht genannt): alle Packages vorhanden und VALID,
+--           Ergebnis in schema/NOTES.md. Schritte 2-11 ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
+--           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
 -- 1) Sind die Packages da, gültig und wann zuletzt geändert?
@@ -26,7 +27,8 @@ select object_name, object_type, status, last_ddl_time
 select name, type, line, text
   from all_source
  where owner = user
-   and name in ('SHC_UTL_HTTP', 'SHC_EK001', 'SHC_EK010_3', 'SHC_EDIFACT', 'SHC027')
+   and name in ('SHC_UTL_HTTP', 'SHC_EK001', 'SHC_EK001_I', 'SHC_EK001V', 'SHC_EK010', 'SHC_EK010_3',
+                'SHC_LVS_IN', 'SHC_LVS_AUFGABEN', 'SHC027')
    and line <= 3
  order by name, type, line;
 
@@ -56,7 +58,7 @@ select banner from v$version;
 select object_name as paket, procedure_name, overload
   from all_procedures
  where owner = user
-   and (object_name like 'SHC_EK001%' or object_name like '%EK010%')
+   and (object_name like 'SHC_EK001%' or object_name like 'SHC_EK010%' or object_name = 'SHC_LVS_IN')
    and procedure_name is not null
  order by object_name, subprogram_id;
 
