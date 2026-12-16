@@ -181,9 +181,22 @@ je Mandant ein Schema.
     `> 0` = Bestellnummer, `-2` = bei Auftragserfassung war schon eine offene Bestellung da, `-1` = anderweitig
     bestellt (Kommentar). Im Bestand gesehen: `> 0` und `-2`.
   - Befund: 3 Rückstände (je 1 Stück, 3 Aufträge), 1 × echte Bestellung (1 Stück, auftragsbezogen für den ersten
-    Auftrag), 2 × `-2` → kein Satz mit `BENR = 0`, das Programm meldet „Keine weiteren Sätze zum Auflösen
-    vorhanden“. `-2` prüft offenbar **nicht**, ob die offene Bestellung mengenmäßig reicht bzw. schon einem anderen
-    Auftrag gehört. Ursache-Wirkung aus den Daten geschlossen, **Programmcode noch nicht gelesen**.
+    Auftrag), 2 × `-2` → kein Satz mit `BENR = 0`; auch ein neuer Testauftrag erscheint nicht im Bestellvorschlag.
+  - **Code gelesen (2026-12-16, `ALL_SOURCE`, Owner `SHC`):**
+    - Meldung = Fehlercode 1050 in `SHC_EK001` (Z. 657, als „nur Hinweis“ eingeordnet); kommt, wenn
+      `SHC_EK001.Aufloesung` schon im ersten Durchlauf nichts findet (Z. 21166–21169).
+    - `SHC_AB001.SaveRueckstandPosition` (Z. 9579 ff.) schreibt `T088RUE.BENR`: Standard `0`, Hauptkomponente
+      Stückliste/Paket `-1`, sonst Ergebnis von `SHC_AB001_L.CheckIsBenrChange` (Z. 7478–7700).
+    - **`-2` = „genug bestellt“** (Z. 7669–7677): `T075LAG.BEME − T075LAG.RUME − Rückstand der neuen Position > 0`
+      (Lagerstamm von Betrieb/Lager/Artikel der Position). Es zählt also der **Bestellbestand des Lagerstamms**,
+      nicht die einzelne Bestellung – offene Lagerbestellungen oder ein falscher `BEME` lösen die `-2` aus.
+    - Prüfung entfällt (Vorschlag wird immer gebildet, Z. 7630–7644) bei: Sammelartikel, Geschäftsart
+      Direktlieferung (`T065SCH` `SART='GA'`, `SCHALT2='D'`), Einkaufs-Hinweistext an der Position
+      (`T088RUE.HTEXT` / `T386POS_ZUSI.EK_HTEXT`), `T051ART.KZAF='1'`, `T086AUP.KZFL='N'`, `NEGA='2'`,
+      **Konstante `BE_VORSCHLAG = 'J'`** (Programmparameter, HD 237035), Kollegenlager, Positionslieferant ≠
+      `T051ART.KRNR`, Kundenwunschtermin > heute + 14 Tage, EDI-Angebotsnr., Satz in `T088KL`, Bauprodukt mit
+      Hersteller, Auftragsart `T012AART.PA100 = 'M'` (Abruf). Ein aus der Dispo gesetztes `-1` bleibt stehen.
+    - Noch offen: Stand `T075LAG.BEME/RUME` des Artikels gegen offene `T146BEP`/`T088RUE` und Wert von `BE_VORSCHLAG`.
   - Join Rückstand → Bestellung (an 1 Zeile bestätigt): `T141BEK` über `MANR, BENR`; `T146BEP` über
     `MANR, BENR, PONR = T088RUE.BPOS`. Rückbezug stimmt: `T146BEP.AINR/APOS` = `T088RUE.AINR/AUFPOS`.
   - Artikelstamm war unauffällig (`BEWC = 'B'`, `FRN8` Einkaufssperre 0, Lieferant gefüllt) – erst Rückstände
