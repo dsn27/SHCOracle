@@ -366,8 +366,12 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   `T000SER` hat 25 Module, alle unter `BETRIEB = 30` (keins unter 70): APP-AD05, ARS-X, CTI, DAT, DATAEXPORT, DNL,
   EDI-KR, FEK, IANA, KIBES, LOGICAL, ONLK, SER, SHC-TOOL, SMDE, STL-A, STL-C, VINFO, VOB, WAB, WLN,
   XRECHNUNG-BASIS, XRECHNUNG-BASIS_EXT-V2, XRECHNUNG-BASIS_EXT-V3, ZUGFERD-V2. Kein Modul für LVS, Einkauf oder
-  HTTP/REST → Einkauf ist offenbar Grundumfang; für LVS hat BS keine Registrierung. Wo und mit welchen Modulnamen
-  der Code prüft, ist noch offen (Suche nach `T000SER` in `ALL_SOURCE`).
+  HTTP/REST → Einkauf ist offenbar Grundumfang; für LVS hat BS keine Registrierung. **Fundstellen `T000SER` im Quelltext (BS, 2026-12-16):** zentrale Prüfroutine in `SHC_SESSION` (Spec Z. ~320,
+  Body Z. ~1750, Parameter `inModul`, Warnung `WAR_LICENSE_T000SER`; gleichartig in `NET_SESSION`); eigene Prüfungen
+  in `SHC_APPS`, `SHC_NET_KASSE`, `SHC_RAMAIL.fCheckLizenz`, `SHC_ZUGFERD`; Modulnamen als Konstanten z.B.
+  `SHC_ATP_SELECT` (`ATP-BASIS`), `SHC_DATAEXPORT` (`DATAEXPORT`), `SHC_MS_GRAPH` (`MS_GRAPH[-…]`).
+  **Kein Treffer** in `SHC_UTL_HTTP`, `SHC_EK001%`, `SHC_EK010%`, `SHC_LVS%` – ein Aufruf der `SHC_SESSION`-Routine
+  mit festem Modulnamen wäre so aber nicht gefunden worden (noch zu prüfen).
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.

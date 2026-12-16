@@ -7,7 +7,8 @@
 --           Ergebnis in schema/NOTES.md. Schritt 2 am 2026-12-16 ausgeführt: nichts "wrapped", alle neun Packages
 --           lesbar. Schritt 4 (Spezifikationen) und 4b (Body SHC_LVS_IN) am 2026-12-16 ausgeführt
 --           und gelesen. Schritt 4a am 2026-12-16 ausgeführt (T000MOD leer, T000SER 25 Module unter
---           Betrieb 30, nichts zu LVS/Einkauf/HTTP). Übrige Schritte (4a2, 4c, 3, 5-11) ENTWURF. Schritt für Schritt,
+--           Betrieb 30, nichts zu LVS/Einkauf/HTTP). Schritt 4a2 am 2026-12-16 ausgeführt (Prüfroutine in SHC_SESSION,
+--           kein Treffer in HTTP-/EK-/LVS-Packages). Übrige Schritte (4a3, 4c, 3, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -74,6 +75,20 @@ select name, type, line, text
  where owner = user
    and (   upper(text) like '%T000SER%'
         or upper(text) like '%T000MOD%')
+ order by name, type, line;
+
+-- 4a3) Name der Lizenz-Prüfroutine (SHC_SESSION, Spec um Zeile 320) und Aufrufe/Lizenzhinweise in den
+--      Packages, die wir nutzen wollen.
+select name, type, line, text
+  from all_source
+ where owner = user
+   and (   (name = 'SHC_SESSION' and type = 'PACKAGE' and line between 300 and 335)
+        or (    (   name = 'SHC_UTL_HTTP'
+                 or name like 'SHC_EK001%'
+                 or name like 'SHC_EK010%'
+                 or name like 'SHC_LVS%')
+            and (   upper(text) like '%LICEN%'
+                 or upper(text) like '%LIZENZ%')))
  order by name, type, line;
 
 -- 4b) Body von SHC_LVS_IN komplett (als CSV exportieren): wie legt pAnlageBestellungSHC die Bestellung an,
