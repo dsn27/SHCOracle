@@ -175,6 +175,19 @@ je Mandant ein Schema.
   Einstieg, um Programmlogik zu finden, statt zu raten.
 - **Dictionary-Abfragen:** `ALL_TAB_COLUMNS.DATA_DEFAULT` und `ALL_TRIGGERS.TRIGGER_BODY` sind `LONG`
   → nicht in `UNION ALL` verwenden (ORA-01790); Trigger-Quelltext über `ALL_SOURCE`.
+- **Auftragsbezogen bestellen / Rückstände `T088RUE`** (SHC/MANR 46, 2026-12-16, Anfrage „Keine weiteren Sätze
+  zum Auflösen vorhanden“ bei Artikel 23501153):
+  - `T088RUE.BENR` steuert, ob ein Rückstand noch bestellbar ist: `0` = offen (Annahme, nicht im Bestand gesehen),
+    `> 0` = Bestellnummer, `-2` = bei Auftragserfassung war schon eine offene Bestellung da, `-1` = anderweitig
+    bestellt (Kommentar). Im Bestand gesehen: `> 0` und `-2`.
+  - Befund: 3 Rückstände (je 1 Stück, 3 Aufträge), 1 × echte Bestellung (1 Stück, auftragsbezogen für den ersten
+    Auftrag), 2 × `-2` → kein Satz mit `BENR = 0`, das Programm meldet „Keine weiteren Sätze zum Auflösen
+    vorhanden“. `-2` prüft offenbar **nicht**, ob die offene Bestellung mengenmäßig reicht bzw. schon einem anderen
+    Auftrag gehört. Ursache-Wirkung aus den Daten geschlossen, **Programmcode noch nicht gelesen**.
+  - Join Rückstand → Bestellung (an 1 Zeile bestätigt): `T141BEK` über `MANR, BENR`; `T146BEP` über
+    `MANR, BENR, PONR = T088RUE.BPOS`. Rückbezug stimmt: `T146BEP.AINR/APOS` = `T088RUE.AINR/AUFPOS`.
+  - Artikelstamm war unauffällig (`BEWC = 'B'`, `FRN8` Einkaufssperre 0, Lieferant gefüllt) – erst Rückstände
+    prüfen, dann Stammdaten.
 
 ## User-Exits (Programm SHC471U, Tabelle `T471UEXIT`) – SHC/KBS, Inhalt gesichtet 2026-12-15
 - Eine Zeile je Exit (`USER_EXIT` = PK, **ohne `MANR`** → gilt für das ganze Schema), `DSQL` = anonymer
