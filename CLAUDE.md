@@ -87,10 +87,10 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
   (`T075LAG.BEME − RUME − Positionsrückstand > 0`), dann kein Vorschlagssatz und Meldung „Keine weiteren Sätze zum
   Auflösen vorhanden“. Diagnose: `queries/kbs_rueckstand_nicht_bestellbar_analyse.sql`, Logik und Ausnahmen
   (u.a. Konstante `BE_VORSCHLAG`) in `NOTES.md`, Abschnitt „Auf eigener DB bestätigt“.
-- **REST-Bestellimport + Warenzubuchung (Anfrage 2026-12-16, Entwurf):** Bausteine `SHC_UTL_HTTP`/`T401HTTPREQ`,
+- **REST-Bestellimport + Warenzubuchung (BS, Anfrage 2026-12-16, Entwurf):** Bausteine `SHC_UTL_HTTP`/`T401HTTPREQ`,
   `T130BEVO_EXTERN`, Wareneingang `T625WEK`/`T628WEPO`; Konzept in
   `shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Prüfschritte in
-  `queries/rest_bestellimport_machbarkeit.sql` (noch nichts auf der DB geprüft, Mandant offen).
+  `queries/rest_bestellimport_machbarkeit.sql` (Schritt 1 geprüft: Packages inkl. LVS-Schnittstelle vorhanden).
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine
   Originale/Kundendaten ins Repo.
 - Der Oracle-Discoverer-Katalog (`EUL4_*`) enthält nur die aus den FKs generierten Joins –

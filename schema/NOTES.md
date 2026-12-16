@@ -278,7 +278,7 @@ je Mandant ein Schema.
 ## Schnittstellen-Bausteine Einkauf/Wareneingang (aus Kommentaren, 2026-12-16 – **auf DB ungeprüft**)
 Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zubuchen“, Konzept in
 `shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Prüfabfragen in `queries/rest_bestellimport_machbarkeit.sql`.
-- **Auf DB bestätigt 2026-12-16** (`ALL_OBJECTS`, `owner = user`; Schema vom Benutzer noch nicht genannt): alle
+- **Auf DB bestätigt 2026-12-16** (`ALL_OBJECTS`, `owner = user`; Anfrage betrifft **BS**, Schema der Ausführung noch zu bestätigen): alle
   `VALID`, Stand fast durchgehend 21.10.2026 (Releasestand), `SHC_UTL_HTTP` Body 05.11.2026.
   Vorhanden: `SHC_UTL_HTTP`; `SHC_EK001` mit `_I` und `_L` (gleicher Aufbau wie `SHC_AB001`/`_I`/`_L`), `SHC_EK001V`;
   `SHC_EK010`, `SHC_EK010_1` … `_10`, `_3Z`, `SHC_EK010R`/`_I`; `SHC_EDIFACT`, `SHC_EDIFACT_XML`; `SHC027`;

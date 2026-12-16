@@ -1,6 +1,6 @@
 # Konzept: Lieferantenbestellungen aus einer REST-API importieren und Ware zubuchen
 
-Stand: 2026-12-16 · Kunde/Mandant: **noch offen** · Bezug: Einkauf (EK001 Bestellung, EK010 Wareneingang)
+Stand: 2026-12-16 · Kunde/Mandant: **B. Schmitt (Schema `BS`, Betriebe MANR 30 und 70)** · Bezug: Einkauf (EK001 Bestellung, EK010 Wareneingang)
 
 **Status: Entwurf / Machbarkeitsprüfung läuft.** Alles unter „Vorhandene Bausteine“ stammt aus den
 Oracle-Kommentaren des Schema-Exports (Schema `SHC`) und aus früheren Quelltext-Analysen – **auf der Datenbank des
@@ -75,7 +75,7 @@ zu beschreiben.
 - Bekannte Packages: `SHC_EK010_3` (u.a. Exit `FUELL_T147ZUG`, Konstante `DIAS/VERFNEGA`), `SHC_EK010_6`,
   `EK010_4` (Rückstandszuteilung).
 
-### 3.4 Auf der Datenbank bestätigt (16.12.2026, Prüfschritt 1)
+### 3.4 Auf der Datenbank bestätigt (16.12.2026, Prüfschritt 1; Schema `BS` angenommen, noch zu bestätigen)
 - Alle genannten Packages sind vorhanden und gültig: `SHC_UTL_HTTP`, `SHC_EK001` (mit `_I`, `_L`), `SHC_EK001V`,
   `SHC_EK010` (mit `_1` … `_10`), `SHC_EDIFACT`, `SHC027`.
 - Die **LVS-Schnittstelle ist vollständig installiert** (`SHC_LVS_IN`, `SHC_LVS_OUT`, `SHC_LVS_AUFGABEN` und
@@ -157,7 +157,7 @@ fallen erst spät auf (siehe Rückstands-Analyse KBS, `BEME` im Lagerstamm).
 
 ## 6. Offene Fragen an den Kunden
 
-1. Welcher Mandant/Betrieb, welches Lager?
+1. Welcher Betrieb (30, 70 oder beide) und welches Lager? (Artikelstamm beider Betriebe liegt unter 30.)
 2. Welches System steckt hinter der API? Gibt es eine Beschreibung (OpenAPI/Swagger) und einen Testzugang?
 3. Holt SHCWare ab, oder kann das fremde System senden? Anmeldung (API-Key, Basic, OAuth)?
 4. Was genau ist eine „Lieferantenbestellung“ dort: eine Bestellung, die dort erfasst und schon an den

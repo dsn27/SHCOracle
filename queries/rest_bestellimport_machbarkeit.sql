@@ -1,9 +1,9 @@
 -- Zweck:    Machbarkeitsprüfung "Lieferantenbestellungen aus REST-API importieren + Ware zubuchen":
 --           Welche Bausteine (Packages, HTTP, Jobs, Bestellarten) sind auf der Datenbank vorhanden und nutzbar?
 --           Konzept: shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md
--- Mandant:  noch offen. Ohne Schema-Präfix – im Schema des Mandanten anmelden. Abfragen auf ALL_OBJECTS/
+-- Mandant:  BS (B. Schmitt, MANR 30 und 70; Artikelstamm unter 30). Ohne Schema-Präfix – im Schema BS anmelden. Abfragen auf ALL_OBJECTS/
 --           ALL_SOURCE filtern mit owner = user (= angemeldetes Schema).
--- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema noch nicht genannt): alle Packages vorhanden und VALID,
+-- Geprüft:  Schritt 1 am 2026-12-16 ausgeführt (Schema BS angenommen, noch zu bestätigen): alle Packages vorhanden und VALID,
 --           Ergebnis in schema/NOTES.md. Schritte 2-11 ENTWURF, noch nicht ausgeführt. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
