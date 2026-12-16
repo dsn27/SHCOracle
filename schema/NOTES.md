@@ -356,6 +356,9 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   Ansprechpartner inaktiv (Feldname historisch, laut Kommentar).
 - **ZUGFeRD:** `T337INFP` mit `SART = 'KND'`, `SART56 = 'K'`, `INFOKZ = 'S13'`, `INHALT1` = `'0'`/`'1'`
   (geprüft 2026-12-11; bei den 1.802 Kunden der Liste gesetzt). ZUGFeRD ohne Rechnungsmail ist laut KBS in Ordnung.
+  2026-12-16: für alle 104 Kunden der Branche 43 auf `'1'` gesetzt (vorher 99 × `'0'`, 3 × `'1'`, 2 ohne Zeile);
+  Ablauf `queries/t337infp_zugferd_je_branche.sql`, Sicherung `SHC.T337INFP_BAK_20261216`. Der Wert `'0'` kommt
+  also als echte Zeile vor – „kein ZUGFeRD“ heißt `'0'` **oder** keine Zeile.
 - **`T056AD.NAME4`** ist Pflichtfeld (leer = `' '`) und dient bei KBS als Gruppen-/Verbandskürzel
   (z.B. `REWE`, `EDE`, `CIT` = Chefs Culinar, `ZEN` = Gilde-Zentrale, `BAN` = BÄKO, `Media`, `HAS`).
 - **Transgourmet-Lieferantennummer** (`KULI`/`LNR`) ist `1014658`; bis 2026-12-11 stand bei 47 Kunden
