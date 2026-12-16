@@ -8,7 +8,8 @@
 --           lesbar. Schritt 4 (Spezifikationen) und 4b (Body SHC_LVS_IN) am 2026-12-16 ausgeführt
 --           und gelesen. Schritt 4a am 2026-12-16 ausgeführt (T000MOD leer, T000SER 25 Module unter
 --           Betrieb 30, nichts zu LVS/Einkauf/HTTP). Schritt 4a2 am 2026-12-16 ausgeführt (Prüfroutine in SHC_SESSION,
---           kein Treffer in HTTP-/EK-/LVS-Packages). Übrige Schritte (4a3, 4c, 3, 5-11) ENTWURF. Schritt für Schritt,
+--           kein Treffer in HTTP-/EK-/LVS-Packages). Schritt 4a3 ausgeführt (kein Lizenzbezug in EK-/LVS-Packages, SHC_UTL_HTTP
+--           verweist 5x auf Modul DATAEXPORT). Übrige Schritte (4a4, 4c, 3, 5-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -90,6 +91,16 @@ select name, type, line, text
             and (   upper(text) like '%LICEN%'
                  or upper(text) like '%LIZENZ%')))
  order by name, type, line;
+
+-- 4a4) Routinen-Übersicht von SHC_UTL_HTTP (Body): in welchen Routinen liegen die DATAEXPORT-Stellen
+--      (Zeilen 1967, 2025, 2095, 2170, 2889)?
+select line, text
+  from all_source
+ where owner = user
+   and name = 'SHC_UTL_HTTP'
+   and type = 'PACKAGE BODY'
+   and regexp_like(text, '^\s*(function|procedure)\s', 'i')
+ order by line;
 
 -- 4b) Body von SHC_LVS_IN komplett (als CSV exportieren): wie legt pAnlageBestellungSHC die Bestellung an,
 --     wie bucht Wareneingang? (Nicht ins Repo legen – nur im Scratchpad auswerten.)

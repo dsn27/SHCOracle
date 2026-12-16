@@ -35,6 +35,10 @@ Ein Lizenzhinweis steht weder in den Spezifikationen noch im Body von `SHC_LVS_I
 für LVS, Einkauf oder HTTP/REST. Der Einkauf gehört damit offenbar zum Grundumfang; für die LVS-Schnittstelle hat
 BS keine Registrierung – ein weiterer Grund, sie nicht zu verwenden. Die Liste der registrierpflichtigen Module
 (`T000MOD`) ist leer, ob `SHC_UTL_HTTP` an ein Modul gebunden ist, klärt die Quelltextsuche (Prüfschritt 4a2).
+**Lizenzprüfung im Quelltext (16.12.2026):** In `SHC_EK001%` und `SHC_EK010%` gibt es keinen Lizenzbezug. Die
+Modulprüfung von SHCWare läuft beim Programmstart der Masken (`SHC_SESSION.fDoInitDefaultForm`), nicht beim Aufruf
+von Packages. `SHC_UTL_HTTP` verweist an fünf Stellen auf das Modul DATAEXPORT und gibt es sich dort selbst
+temporär frei; BS hat DATAEXPORT registriert. Offen: ob der einfache Abruf (`fRequest`) davon berührt ist.
 **Updates (M. Metzler, 16.12.2026):** Eigene Packages bleiben bei SHCWare-Updates erhalten. SHC garantiert nicht,
 dass ihre Packages unverändert bleiben – das wird in Kauf genommen. Folge: nach jedem Update prüfen, ob das
 eigene Package noch `VALID` ist, und einen Testlauf (eine Bestellung, ein Wareneingang) machen.

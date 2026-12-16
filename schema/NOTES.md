@@ -370,8 +370,14 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   Body Z. ~1750, Parameter `inModul`, Warnung `WAR_LICENSE_T000SER`; gleichartig in `NET_SESSION`); eigene Prüfungen
   in `SHC_APPS`, `SHC_NET_KASSE`, `SHC_RAMAIL.fCheckLizenz`, `SHC_ZUGFERD`; Modulnamen als Konstanten z.B.
   `SHC_ATP_SELECT` (`ATP-BASIS`), `SHC_DATAEXPORT` (`DATAEXPORT`), `SHC_MS_GRAPH` (`MS_GRAPH[-…]`).
-  **Kein Treffer** in `SHC_UTL_HTTP`, `SHC_EK001%`, `SHC_EK010%`, `SHC_LVS%` – ein Aufruf der `SHC_SESSION`-Routine
-  mit festem Modulnamen wäre so aber nicht gefunden worden (noch zu prüfen).
+  Die Routine in `SHC_SESSION` ist `fDoInitDefaultForm(inManr, inLanr, inModul, …)` = Prüfung beim **Programmstart**
+  einer Maske (Rückgabe FALSE → Programm startet nicht) – für Package-Aufrufe aus einem Job ohne Bedeutung.
+  Lizenz-Package: **`SHC_Lizenz`** (u.a. `pAllowTempModulSerial(Betrieb, Modul, Unit, Zeile)`).
+  Suche nach `LICEN`/`LIZENZ` (BS, 2026-12-16): **kein Treffer in `SHC_EK001%`, `SHC_EK010%`, `SHC_LVS%`**;
+  `SHC_UTL_HTTP` Body ruft an 5 Stellen (Z. 1967, 2025, 2095, 2170, 2889) `SHC_Lizenz.pAllowTempModulSerial(…,
+  'DATAEXPORT', …)` auf („damit das Modul immer mind. temporär lizenziert ist“) – das Package schaltet sich das
+  Modul DATAEXPORT also selbst frei (vermutlich in den `…_SqlData`-Routinen und im REST-Eingang; welche Routinen
+  genau, noch offen). BS hat DATAEXPORT ohnehin registriert.
 - **User-Hooks:** eigenständige Prozeduren/Funktionen `UH_<Package oder Tabelle>_<Nr>` (ca. 115 Treffer allein für
   EK010/LVS), z.B. `UH_SHC_EK010_3_001`, `UH_T141BEK_LVS_001`, `UH_T146BEP_LVS_001`, `UH_EK001_LVS_001`. Zweiter
   Erweiterungsmechanismus neben `T471UEXIT`; Bedeutung/Aufruf noch ungeprüft.
