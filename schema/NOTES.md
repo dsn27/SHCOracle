@@ -391,6 +391,14 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
     Platz für die Bestell-ID der REST-API (Dublettenschutz, Rückverfolgung); ob die LVS-Trigger/-Hooks
     (`UH_T141BEK_LVS_001`) auf `S_ART` reagieren, ist **ungeprüft**.
   - Kein Lizenzhinweis in beiden Spezifikationen.
+- **Bestellarten bei BS** (`T015BART`, geprüft 2026-12-16; in Klammern Bestellungen der letzten 12 Monate, Betrieb
+  30 / 70): `B` Bestellung (3.489 / 439, `PA06 = L`, `PA01` leer, `PA02 = 0`), `BI` interne Bestellung (427 / 0,
+  `PA03 = 2`), `BR` Reparatur Fremd (57 / 25, `PA02 = 1` = keine Lagerfortschreibung), `BS` Strecke (0 / 0,
+  `PA06 = S`), `BW` Reparatur Fremd „WE-Direkt“ (21 / 0, `PA02 = 1`, **`PA30 = J`**), `RT` Retoure (63 / 6,
+  `PA15 = 1`). Beide Betriebe haben dieselben sechs Bestellarten; **keine Bestellart ohne Druck** (`PA01` überall
+  `0` oder leer), alle mit Standard-Nummernkreis (`PA50 = 0`). Zusätzlich gibt es im Schema `BS` einen Betrieb
+  **`MANR = 1`** mit den Bestellarten `A`/`B`/`R` ohne Belege – vermutlich Vorlage-/Auslieferungsbetrieb von SHC.
+  Mengengerüst: knapp 4.000 Lagerbestellungen im Jahr über beide Betriebe (ca. 16 je Arbeitstag).
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**.

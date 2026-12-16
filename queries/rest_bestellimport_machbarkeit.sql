@@ -12,8 +12,9 @@
 --           verweist 5x auf Modul DATAEXPORT). Schritt 4a4 ausgeführt (fRequest/fRequest_T611Wsdl ohne Lizenzbezug).
 --           Schritt 3 ausgeführt (nur apex.shcom.de, alle 15 Aufrufe ORA-28759).
 --           Schritt 3b ausgeführt (T611WSDL bei BS leer). Spezifikationen SHC_EK001/SHC_EK001_I
---           am 2026-12-16 gelesen (Setter für alle Kopf-/Positionsfelder, Fremdreferenz S_REF). Arbeitsstand jetzt:
---           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-11) ENTWURF. Schritt für Schritt,
+--           am 2026-12-16 gelesen (Setter für alle Kopf-/Positionsfelder, Fremdreferenz S_REF).
+--           Schritt 8 am 2026-12-16 ausgeführt (6 Bestellarten je Betrieb, keine ohne Druck). Arbeitsstand jetzt:
+--           C#-Dienst für den Abruf + eigenes PL/SQL-Package. Übrige Schritte (4c, 5-7, 8b, 9-11) ENTWURF. Schritt für Schritt,
 --           je Schritt Ergebnis zurückmelden. Nur lesend.
 -- Hinweis:  Schritt 3 zeigt bewusst keine Passwort-/Schlüsselspalten.
 
@@ -170,6 +171,24 @@ select b.manr, b.bart, b.txtba, b.erlt,
            and k.bdat >= add_months(trunc(sysdate), -12)) as bestellungen_12m
   from t015bart b
  order by b.manr, b.bart;
+
+-- 8b) Braucht ein Wareneingang eine gedruckte Bestellung? Status (1 in Erfassung, 2 erfasst, 5 gedruckt,
+--     9 storniert) und Bestellweg (0 Brief, 1 Telefon, 2 Fax, 3 Mail, 5 Edifact, 6 URL) der Bestellungen
+--     der letzten 12 Monate, dazu wie viele davon schon einen Zugang (T147ZUG) haben.
+--     EXISTS statt Join, damit Bestellungen mit mehreren Zugängen nicht mehrfach zählen.
+select manr, bart, stat, kzbw,
+       count(*)    as bestellungen,
+       sum(mit_we) as mit_wareneingang
+  from (select k.manr, k.bart, k.stat, k.kzbw,
+               case when exists (select 1
+                                   from t147zug z
+                                  where z.manr = k.manr
+                                    and z.benr = k.benr)
+                    then 1 else 0 end as mit_we
+          from t141bek k
+         where k.bdat >= add_months(trunc(sysdate), -12))
+ group by manr, bart, stat, kzbw
+ order by manr, bart, stat, kzbw;
 
 -- 9) Mengengerüst und Sonderfälle der letzten 12 Monate: Zugänge je Bestellart, Zugangsart, Kabel/Charge
 --    (ARTZUG: leer = EK010E, 1 = EK009, 2 = UP147N; KATR 7 = Charge). MANR anpassen.

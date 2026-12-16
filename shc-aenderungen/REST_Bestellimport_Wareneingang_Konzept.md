@@ -264,6 +264,15 @@ Vorabprüfungen gibt es als eigene Funktionen (`Pruef_Lieferant`, `Pruef_Bart`, 
 Für Ausdruck/Versand gibt es `VerarbeiteAusgabe` – wird nicht gebraucht, wenn die Bestellung schon beim
 Lieferanten ist (Frage 4); dann Bestellart ohne Druck wählen.
 
+**Bestellart für den Import (Prüfschritt 8, 16.12.2026):** BS hat in beiden Betrieben dieselben sechs Bestellarten
+(`B`, `BI`, `BR`, `BS`, `BW`, `RT`); normale Lagerbestellungen laufen über `B` (3.489 in Betrieb 30, 439 in
+Betrieb 70 in 12 Monaten). **Keine Bestellart ist „ohne Druck“** eingestellt. Vorschlag: eigene Bestellart für
+die Schnittstelle als Kopie von `B` (Kürzel mit dem Kunden abstimmen), bei schon versandten Bestellungen mit
+`PA01 = 1` (ohne Druck). Vorteile: importierte Bestellungen sind erkennbar und getrennt auswertbar, der Druck lässt
+sich abschalten, ohne `B` anzufassen. Zu prüfen: Auswertungen/Listen, die fest auf `BART = 'B'` filtern;
+Zulassung der Bestellart je Sachbearbeiter/Lager/Lieferant (`CheckBart`); ob der Wareneingang eine gedruckte
+Bestellung (`STAT = 5`) voraussetzt (Prüfschritt 8b).
+
 ### Nicht empfohlen
 Direktes `INSERT` in `T141BEK`/`T146BEP` (108 bzw. 83 Spalten, viele Folgetabellen) und erst recht in
 `T147ZUG`/`T075LAG`. Bestellbestand, Rückstände, Durchschnittspreis und Rechnungsprüfung hängen daran; Fehler
