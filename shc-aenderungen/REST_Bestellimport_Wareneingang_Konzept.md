@@ -491,9 +491,11 @@ mit dem Kunden, Zeitpunkt außerhalb von Inventur/Monatsabschluss.
 
 ## 9. Aufwandsschätzung
 
-**Schätzung M. Metzler, 16.12.2026:** 40 bis 56 Stunden zu 112,50 EUR je Stunde = **4.500,00 bis 6.300,00 EUR**.
+**Schätzung M. Metzler, 16.12.2026:** 40 bis 56 Stunden zu 112,50 EUR netto je Stunde =
+**4.500,00 bis 6.300,00 EUR netto**.
 
-Was die Schätzung im Einzelnen abdeckt (C#-Dienst, Package, Test, Einführung) und ob der Stundensatz netto
-gilt, ist hier nicht festgehalten. Die Antworten des Kunden auf den Fragenkatalog können den Umfang noch
+Was die Schätzung im Einzelnen abdeckt (C#-Dienst, Package, Test, Einführung), ist hier nicht festgehalten.
+Sie ist vorläufig: Erst mit Details zu den Quelldaten (API-Beschreibung, Beispieldaten) lässt sich sagen, wo
+der Aufwand wirklich liegt. Die Antworten des Kunden auf den Fragenkatalog können den Umfang noch
 verändern – vor allem Seriennummern (Frage 10), Lieferschein-Archiv (Frage 11) sowie Änderungen und Stornos
 (Frage 8).
