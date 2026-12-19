@@ -2,7 +2,12 @@
 
 Stand: 2026-12-16 · Kunde: B. Schmitt · gehört zu `REST_Bestellimport_Wareneingang_Konzept.md`
 
-**Status: Entwurf zum Versenden.** Ohne Tabellen- und Programmnamen formuliert. Die Zahlen stammen aus den
+**Status: überholt (19.12.2026).** Der Kunde hat am 19.12.2026 eine Spezifikation geschickt, die die meisten
+Fragen beantwortet (Abgleich im Konzept, Abschnitt 10). Offen sind neue Fragen: Transport (wie ruft der Hub
+SHCware auf), Sperre gegen Handänderung, „ganz oder gar nicht“, Test ohne Testsystem. Dieser Katalog wurde so
+nicht verschickt.
+
+**Früherer Status: Entwurf zum Versenden.** Ohne Tabellen- und Programmnamen formuliert. Die Zahlen stammen aus den
 Auswertungen vom 16.12.2026 (letzte 12 Monate).
 
 ## A. Die Schnittstelle selbst

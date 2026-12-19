@@ -96,7 +96,9 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
   noch nicht selbst ausgeführt; Entwurf Zwischentabellen/Package in Abschnitt 8 des Konzepts; **BS hat weder
   Testdatenbank noch Testschema** → stufenweiser Test im Echtsystem, Abschnitt 8.5; Ergebnis der Machbarkeitsprüfung
   in Abschnitt 2; Fragenkatalog für den Kunden in `shc-aenderungen/REST_Bestellimport_Fragen_an_Kunden.md` –
-  Prüfung am Quelltext abgeschlossen, wartet auf Kundenantworten).
+  Prüfung am Quelltext abgeschlossen. **Kundenspezifikation vom 2026-12-19 („EKA → SHCware“) ändert Richtung und
+  Umfang** – Hub des Kunden liefert an SHCware, Vollstand mit Version, Ändern/Storno, WE-Korrektur, interne
+  Umbuchung; Abgleich und offene Punkte in Abschnitt 10, Aufwandsschätzung in Abschnitt 9 überholt).
 - **Eigene Datenbankobjekte** (Tabellen, Packages, Sequenzen) beginnen mit **`HCC_`** (Vorgabe 2026-12-16), z.B.
   `HCC_REST_BESTELLUNG`, `HCC_REST_IMPORT`. Sie bleiben bei SHCWare-Updates erhalten.
 - Fremde Abfragesammlungen: nur im Scratchpad auswerten (`tools/fremdanalyse/`), keine

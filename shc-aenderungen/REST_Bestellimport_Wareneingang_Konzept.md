@@ -2,6 +2,10 @@
 
 Stand: 2026-12-16 · Kunde/Mandant: **B. Schmitt (Schema `BS`, Betriebe MANR 30 und 70)** · Bezug: Einkauf (EK001 Bestellung, EK010 Wareneingang)
 
+**Achtung (19.12.2026): Der Kunde hat eine Spezifikation geschickt, die Richtung und Umfang ändert – siehe
+Abschnitt 10. Die Abschnitte 1 bis 9 beschreiben den Stand davor und gelten nur noch, soweit Abschnitt 10
+nichts anderes sagt.**
+
 **Status: Entwurf – Machbarkeitsprüfung am Quelltext und an den Daten abgeschlossen (Ergebnis in Abschnitt 2),
 noch nichts angelegt oder ausgeführt.** Die Prüfschritte stehen in `queries/rest_bestellimport_machbarkeit.sql`,
 die Einzelerkenntnisse in `schema/NOTES.md`.
@@ -499,3 +503,97 @@ Sie ist vorläufig: Erst mit Details zu den Quelldaten (API-Beschreibung, Beispi
 der Aufwand wirklich liegt. Die Antworten des Kunden auf den Fragenkatalog können den Umfang noch
 verändern – vor allem Seriennummern (Frage 10), Lieferschein-Archiv (Frage 11) sowie Änderungen und Stornos
 (Frage 8).
+
+## 10. Kundenspezifikation „Schnittstelle EKA → SHCware“ (Markus Jung, 19.12.2026) – Abgleich
+
+Quelle: Antwort des Kunden vom 19.12.2026 mit Spezifikation (PDF/MD). Das Original liegt nicht im Repo; hier
+steht nur der Abgleich. Ansprechpartner beim Kunden: Markus Jung (Spezifikation), Julien Henning
+(IT-Administrator).
+
+### 10.1 Was der Kunde will
+
+- **EKA** = Einkaufsautomation des Kunden. Sie führt die Bestellungen; SHCware bekommt sie übergeben.
+- **Richtung:** Die EKA übergibt an den **BSM Integration Hub**, der Hub ruft den SHCware-Eingang auf.
+  Transport offen: REST über ORDS mit OAuth2, Aufruf eines Packages oder Zwischentabelle – „abgestimmt auf den
+  bestehenden Zugriff des Hubs auf SHCware“. Der Hub liest heute schon aus SHCware.
+- **Vollstand mit Version:** Jede Übergabe enthält den ganzen Beleg mit Versionsnummer. SHCware leitet die
+  Unterschiede selbst ab. Gleiche Version erneut = keine Wirkung; ältere Version = Abweisung. Eine Übergabe wird
+  ganz oder gar nicht verbucht.
+- **Schritt 1 – Bestellungen:** anlegen, ändern, Positionen löschen/schließen, stornieren, Storno zurücknehmen.
+  Eigene EKA-Bestellart in beiden Betrieben, kein Druck/Versand, manuelle Änderungen in SHCware gesperrt,
+  Kopfstatus 5. Felder u.a. Lieferanschrift (Lager oder frei), Ansprechpartner, Bemerkung, Nettopreis,
+  Preiseinheit, Positionsrabatt, Fußrabatt, Termin als Datum oder Kalenderwoche, Positionstext.
+  Wareneingang bucht in Schritt 1 weiter der Mitarbeiter in EK010.
+- **Schritt 2 – Wareneingang:** je Lieferschein eine Übergabe, auch über mehrere Bestellungen; mit DMS-Barcode
+  (Pflicht), Buchungsdatum, Lagerort, Seriennummern, „Rest erledigt“, Überlieferungsgrenze. **Korrektur** eines
+  gebuchten Wareneingangs über eine neue Version (Differenz als Korrekturbuchung). EK010 für die
+  EKA-Bestellart gesperrt. Rückstandszuteilung wie in EK010.
+- **Schritt 3 – Interne Umbuchung:** interne Bestellung zwischen zwei Lagern von Betrieb 30, SHCware legt den
+  Umbuchungsauftrag im liefernden Lager an; Änderung/Storno wirken auf den Auftrag; Wareneingang über
+  Auftrag + Lauf.
+- **Rückmeldung:** strukturierte Antwort mit Ergebnis, verarbeiteter Version, Bestellnummer, Positionsnummern,
+  Warnungen und Fehlercodes (Liste mit 20 Codes); dazu Abfrage des Stands je Beleg.
+
+### 10.2 Was sich gegenüber unserem Konzept ändert
+
+| Thema | Bisher (Abschnitte 1–9) | Laut Spezifikation |
+|---|---|---|
+| Richtung | wir holen bei einer REST-API ab | der Hub des Kunden **liefert an** SHCware |
+| C#-Dienst | nötig für den Abruf | **fraglich** – hängt am Transport: ruft der Hub ein Package auf oder schreibt in eine Zwischentabelle, braucht es keinen Dienst |
+| Bestellung | einmal anlegen | anlegen **und laufend ändern**, löschen, stornieren, Storno zurücknehmen |
+| Bestellart | `B`, kein Druck nötig | eigene EKA-Bestellart, gegen Handänderung gesperrt, Status 5 |
+| Wareneingang | buchen | buchen **und korrigieren**, mehrere Bestellungen je Lieferschein |
+| Seriennummern, DMS-Code | offene Fragen | **kommen mit** – beide Fragen erledigt |
+| Interne Umbuchung | nicht vorgesehen | eigener Schritt 3 |
+| Rückmeldung | Status + Fehlertext | feste Fehlercodes, Warnungen, Standabfrage |
+
+Viele Fragen aus dem Fragenkatalog sind damit beantwortet (Artikel- und Lieferantennummern sind die von
+SHCware, Preise kommen aus der EKA, beide Betriebe, Betrieb 70 hat nur Lager 80).
+
+### 10.3 Was davon durch unsere Prüfung gedeckt ist
+
+- Bestellung anlegen mit Feldern aus der Spezifikation: Setter für Kopf, Position, Lieferanschrift, Termin sind
+  da (`SHC_EK001_I`); Sachbearbeiter (`SAC`) und Einkäufer (`EKSAC`) sind getrennte Felder.
+- Wareneingang je Lieferschein über mehrere Bestellungen (`T626BENR`), DMS-Code (`Set_T627Lsnr_DMSCode`),
+  Lagerort, Seriennummern (`T628SN`), Buchungsdatum, Rückstandszuteilung im Standardmodus.
+- Kein Lizenzhinweis in den verwendeten Packages.
+- Die `ekaNr` (14 Zeichen) passt in `T141BEK_ZUSI.S_REF`; die `posId` (UUID, 36 Zeichen) passt **nicht** in
+  `S_REF` (20) → Zuordnung `posId` ↔ `PONR` in unserer Zwischentabelle.
+
+### 10.4 Was neu ist und ungeprüft
+
+1. **Ändern, Löschen, Storno über die Packages:** `SHC_EK001` hat `Loesch_position`, `setze_status`,
+   `Loesch_Bestellung`, `AktiviereStornoPosition`, `LockBestellung`; wie sie ohne Maske zusammenspielen und ob
+   ein Storno zurückgenommen werden kann, steht im Body von `SHC_EK001` – den haben wir noch nicht.
+2. **„Ganz oder gar nicht“:** Der SHC-Code schreibt zwischendurch fest (im Wareneingang rund 50 Stellen). Eine
+   echte Alles-oder-nichts-Zusage geht nur über vollständige Vorabprüfung; ein Abbruch mitten in der
+   Verbuchung kann einen halben Stand hinterlassen. Das muss dem Kunden gesagt werden.
+3. **Rabatte:** Positionsrabatt und Fußrabatt laufen über eigene Tabellen (`T629TRAB`, `T148RAB`) und
+   Routinen (`EinfRabatt_p`, `RechRabatte`); Aufruf ohne Maske ungeprüft.
+4. **Sperre gegen Handänderung und EK010-Sperre je Bestellart:** kein Standardschalter bekannt. Denkbar über
+   die Zulassung der Bestellart je Sachbearbeiter (`CheckBart`) oder einen User-Exit/Hook; zu klären.
+5. **Korrektur eines gebuchten Wareneingangs:** Der Standard kennt Korrekturpositionen (negative Menge,
+   Seriennummern bei Korrektur); Ablauf ohne Maske ungeprüft, mit Abhängigkeit zur Rechnungsprüfung.
+6. **Interne Umbuchung:** `SHC_EK001.Aufbau_InterneLieferung` und `IU_Anpassen_POS_Auftrag` existieren; der
+   Umbuchungsauftrag liegt im Verkauf (`SHC_AB001`), den wir für diesen Zweck nicht geprüft haben.
+7. **Funktionsparameter aus der Spezifikation** (`DMSWE`, `DMS_ARCHIVDRU`, `RZNACHBU`, `EK010BPROZ`,
+   `EK010INTERN`, `BMEDIUM`, `UMRFAK27`, `DMS_ZWANG_INT`): Beschreibung in `T322DKON`, aktive Werte in
+   `T323FKON`. `EK010BPROZ`, `EK010INTERN` und `DMS_ZWANG_INT` sind bei BS **nicht gesetzt** (Prüfschritt 11);
+   die übrigen noch nicht abgefragt (Prüfschritt 13).
+8. **Seriennummern:** Die Spezifikation nennt `T093NR` (Seriennummern-Datei) als Ziel. Beim Wareneingang
+   kommen sie zuerst in `T628SN`; die Buchung schreibt sie weiter. Wir schreiben nicht direkt in `T093NR`.
+9. **Transport:** ORDS-Eingang wäre ein eigener Baustein (OAuth2, Module); der vorhandene SHC-Eingang
+   `pRest_ReceiveData` hängt am Modul DATAEXPORT und scheidet wegen der Lizenz-Vorgabe aus.
+
+### 10.5 Folgen für Aufwand und Vorgehen
+
+Die Schätzung in Abschnitt 9 (40 bis 56 Stunden) bezog sich auf „Bestellung einmal anlegen und Wareneingang
+buchen“. Die Spezifikation verlangt deutlich mehr: Änderungsdienst mit Versionsvergleich, Storno, Sperren,
+Korrekturbuchungen, feste Fehlercodes, Standabfragen und die interne Umbuchung. **Die Schätzung ist damit
+überholt und muss neu gemacht werden**, am besten je Schritt der Spezifikation.
+
+Vorschlag für die Reihenfolge:
+1. Transport mit dem Kunden klären (wie greift der Hub heute auf SHCware zu?) – entscheidet über den C#-Dienst.
+2. Schritt 1 in zwei Teilen anbieten: erst Anlegen, dann Ändern/Storno.
+3. Schritt 2 getrennt: erst Buchen, dann Korrektur.
+4. Schritt 3 als eigenes Angebot nach Prüfung der Umbuchungslogik.

@@ -265,3 +265,12 @@ select k.manr,
    and k.buda >= add_months(trunc(sysdate), -12)
  group by k.manr
  order by k.manr;
+
+-- 13) Funktionsparameter aus der Kundenspezifikation (19.12.2026): Beschreibung laut SHC (T322DKON) und
+--     aktiver Wert bei BS (T323FKON). Ohne Zeile in T323FKON gilt der Programmstandard.
+--     Zuerst nur die aktiven Werte:
+select apptyp, konstante, manr, kennung, inhalt, substr(bemerkung, 1, 300) as bemerkung
+  from t323fkon
+ where upper(konstante) in ('DMSWE', 'DMS_ARCHIVDRU', 'RZNACHBU', 'EK010BPROZ', 'EK010INTERN', 'BMEDIUM',
+                            'UMRFAK27', 'DMS_ZWANG_INT', 'DMS_ZWANG', 'DMSWE_DUP')
+ order by konstante, manr, kennung;

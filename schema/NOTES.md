@@ -500,6 +500,18 @@ Anlass: Anfrage „Lieferantenbestellungen aus REST-API importieren und Ware zub
   Lagerfortschreibung), `PA32` in (1, 2), Wertgutschrift (`T141BEK.WERTKZ = J`), Status `B`/`G` (Retoure) und auf
   `0` gesetzt bei Auftragsbezug, wenn die Auftragsart `PA02 = 0` hat. `SHC_LVS_IN` schreibt gemeldete
   Seriennummern per `INSERT` in `T628SN` (Z. 4704).
+- **Kundenspezifikation EKA → SHCware (BS, 2026-12-19):** EKA = Einkaufsautomation des Kunden; sie übergibt über
+  den „BSM Integration Hub“ an SHCware (der Hub liest heute schon aus SHCware). Betrieb 30 = BSm, 70 = MHC;
+  Betrieb 70 hat nur Lager 80; in Betrieb 30 u.a. Lager 52 und 61. Verlangt: Bestellungen als Vollstand mit
+  Version (anlegen, ändern, stornieren), Wareneingang mit Korrektur, interne Umbuchung zwischen Lagern von
+  Betrieb 30. Abgleich in `shc-aenderungen/REST_Bestellimport_Wareneingang_Konzept.md`, Abschnitt 10.
+  Dort genannte Funktionsparameter: `DMSWE`, `DMS_ARCHIVDRU`, `RZNACHBU`, `EK010BPROZ`, `EK010INTERN`, `BMEDIUM`,
+  `UMRFAK27`, `DMS_ZWANG_INT` – Doku in `T322DKON`, aktive Werte in `T323FKON`; `EK010BPROZ`, `EK010INTERN`,
+  `DMS_ZWANG_INT` bei BS nicht gesetzt (2026-12-16), Rest ungeprüft. Seriennummern-Datei `T093NR`
+  (`MANR, BLNR, LAUF, AIBENR, PONR`, `NUMMER`, `ARNR`) wird von der Buchung gefüllt, Eingabe im Wareneingang
+  über `T628SN`. `T141BEK.AINRUMB` = Auftragsnummer des Umbuchungsauftrags (interne Bestellung), `LAGIU` =
+  Lager des internen Wareneingangs; `T141BEK.FRN10` = Ansprechpartner (`T058ASP.PERSNR`), `ZUST` = Zuständig
+  (25 Z.), `KOT1`/`TYPP` = genereller Rabatt auf alle Positionen.
 - **Eigene Packages und Updates** (Auskunft M. Metzler, 2026-12-16): eigene Packages bleiben bei SHCWare-Updates
   erhalten; SHC garantiert nicht, dass ihre Packages unverändert bleiben (wird akzeptiert). Vorgabe für eigene
   Entwicklungen: **keine lizenzpflichtigen SHC-Module verwenden**. Eigene Tabellen und Packages beginnen mit
