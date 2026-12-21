@@ -9,7 +9,7 @@
 --           1. Fassung: Reiben (OID 66, 67, 68) bei Bohren (Bohren Anzahl/Fertig, Zielerfüllung)
 --              statt „Weitere Anarb“ (Kundenwunsch); Kanten 312 und Reiben bei „Nur Laser
 --              Auftrag“ als Anarbeitung. In HS ausgeführt: läuft fehlerfrei.
---           2. Fassung (noch nicht ausgeführt):
+--           2. Fassung (in HS ausgeführt 2026-12-21: 326 Zeilen = 326 Aufträge, fehlerfrei):
 --              - EINE ZEILE JE AUFTRAG statt je Lieferschein. Vorher standen Aufträge mit
 --                Teillieferung (2 Lieferscheine, LAUF 1/2) doppelt mit vollem Auftragswert,
 --                Material und Zeiten in der Liste (Prüfung 2026-12-21: 4 von 331 Aufträgen,
@@ -21,7 +21,9 @@
 --              - TERM/Term Org: nur 6-stellige Werte (JJMMTT) werden umgerechnet, sonst leer
 --                (141 Aufträge haben TERM im Wochenformat JJWW → to_date brach sonst ab).
 --              - Filter a.stat ohne '3L' (STAT ist 1 Zeichen, traf nie).
---           Ergebnis vorher: 335 Zeilen; erwartet jetzt: 331 Zeilen.
+--           Die 1. Fassung lieferte für denselben Stand 330 Zeilen (4 Aufträge doppelt).
+--           5 offene LogiCAL-Aufträge (1167237, 1203425, 1206592, 1223370, 1239505) fehlen in
+--           beiden Fassungen: in DIP_POSITION gibt es zu ihnen gar keine Positionen (Inner Join).
 -- Zuordnung Anarbeitungsartikel (DIP_ANARBEITUNG.ANARBEITUNGSARTIKEL):
 --   Schweißen 74 · Programmieren 65 · Kanten 64, 69, 312
 --   Bohren 70, 71, 62, 82, 85, 105–108, 88, 9, 63, 10, 91–104, 66–68 (Reiben)
