@@ -2,28 +2,36 @@
 -- Zweck   : Excel-Auftragsliste des Kunden (HS): LogiCAL-Aufträge mit VK Material/Lohn,
 --           gebuchter Zeit (T387ANARB), Anarbeitungen aus LogiCAL je Art (Programmieren,
 --           Schweißen, Kanten, Bohren, extern, weitere), Fertig-Status, Terminen, Tour, Versand.
---           Abfrage stammt vom Kunden/Benutzer; hier nur die Zuordnung der Anarbeitungsartikel
---           (DIP_ANARBEITUNGSARTIKEL.OID) gepflegt.
+--           Abfrage stammt vom Kunden/Benutzer, hier gepflegt. Spaltenreihenfolge unverändert
+--           lassen (Excel-Liste des Kunden).
 -- Mandant : HS (MANR = 50) – nur dort gibt es die LogiCAL-Tabellen DIP_*
 -- Stand   : 2026-12-21
---           - Reiben (OID 66, 67, 68) wird bei Bohren gezählt (Bohren Anzahl/Fertig,
---             Zielerfüllung), nicht mehr als „Weitere Anarb“ (Kundenwunsch per E-Mail).
---           - Kanten 312 und Reiben zählen bei „Nur Laser Auftrag“ als Anarbeitung.
---           Vom Benutzer in HS ausgeführt am 2026-12-21: läuft fehlerfrei.
+--           1. Fassung: Reiben (OID 66, 67, 68) bei Bohren (Bohren Anzahl/Fertig, Zielerfüllung)
+--              statt „Weitere Anarb“ (Kundenwunsch); Kanten 312 und Reiben bei „Nur Laser
+--              Auftrag“ als Anarbeitung. In HS ausgeführt: läuft fehlerfrei.
+--           2. Fassung (noch nicht ausgeführt):
+--              - EINE ZEILE JE AUFTRAG statt je Lieferschein. Vorher standen Aufträge mit
+--                Teillieferung (2 Lieferscheine, LAUF 1/2) doppelt mit vollem Auftragswert,
+--                Material und Zeiten in der Liste (Prüfung 2026-12-21: 4 von 331 Aufträgen,
+--                alle LM). Die LogiCAL-Werte (DIP_AUFTRAG/DIP_POSITION) gelten für den ganzen
+--                Auftrag. Spalte STAT zeigt dann die Status je Lieferschein, z.B. „3L/2 “;
+--                „Versand Nr“ alle Versandnummern mit Komma.
+--              - T056AD mit SART = 'K' und MANR (20 Kundennummern gibt es auch als Lieferant;
+--                aktuell keiner davon in der Liste), T081AUK und T066VTR mit MANR.
+--              - TERM/Term Org: nur 6-stellige Werte (JJMMTT) werden umgerechnet, sonst leer
+--                (141 Aufträge haben TERM im Wochenformat JJWW → to_date brach sonst ab).
+--              - Filter a.stat ohne '3L' (STAT ist 1 Zeichen, traf nie).
+--           Ergebnis vorher: 335 Zeilen; erwartet jetzt: 331 Zeilen.
 -- Zuordnung Anarbeitungsartikel (DIP_ANARBEITUNG.ANARBEITUNGSARTIKEL):
 --   Schweißen 74 · Programmieren 65 · Kanten 64, 69, 312
 --   Bohren 70, 71, 62, 82, 85, 105–108, 88, 9, 63, 10, 91–104, 66–68 (Reiben)
 --   Extern 87, 86, 131, 133, 231, 271, 79, 78 · alles andere = „Weitere Anarb“
 --   Neue Artikel immer an allen Stellen pflegen: Spaltenliste (CTE anarbeit), NOT-IN-Liste
 --   für wflag und Liste bei „Nur Laser Auftrag“.
--- Offene Punkte aus der Durchsicht vom 2026-12-21 (noch nicht geprüft, nicht geändert):
---   - JOIN t056ad ohne SART = 'K' (und MANR) → Doppelzeilen, wenn Lieferant gleiche Nummer hat
---   - t690vai: Lieferschein in mehreren Versandvorgängen → Summen vervielfacht
---   - je Lieferschein (LAUF) eine Zeile mit vollen Auftragswerten (Teillieferungen doppelt)
---   - a.stat ist VARCHAR2(1): '3L' trifft nie; '1' gibt es in T082AULI nicht
---   - to_date(term,'YYMMDD') scheitert bei TERM im Wochenformat (JJWW)
---   - t065sch ohne BETR, t066vtr ohne MANR → ORA-01427 möglich
---   - GCRECORD bei dip_anarbeitung nicht gefiltert
+-- Offene Punkte (nicht geprüft, nicht geändert):
+--   - GCRECORD bei dip_anarbeitung (und in „Nur Laser Auftrag“) nicht gefiltert
+--   - d.machine <> 6 schließt auch Positionen mit machine IS NULL aus
+--   - SFertig/KFertig/BFertig ohne * anzahlist, SZeit/KAnz/BAnz mit – gewollt?
 -- =====================================================================================
 
 Select t.kdnr,t.name, t.ainr,t.lanr, t.sacnr, t.Vertreter,
@@ -61,14 +69,17 @@ round(((select sum(b.zeit) from t387anarb b where b.ainr=t.ainr group by b.ainr)
 ,t.bang, t.benr
 , schneidtermin "Schneid Termin"
 , StartAnarbeitung "Start Anarbeitung"
-, to_date(t.term,'YYMMDD') "Term"
-, (SELECT to_date(old_value,'YYMMDD')
+, CASE WHEN LENGTH(TRIM(t.term)) = 6
+       THEN to_date(TRIM(t.term) DEFAULT NULL ON CONVERSION ERROR,'YYMMDD') END "Term"
+, (SELECT CASE WHEN LENGTH(TRIM(log.old_value)) = 6
+               THEN to_date(TRIM(log.old_value) DEFAULT NULL ON CONVERSION ERROR,'YYMMDD') END
 FROM t081auk_change_log log
 WHERE log.ainr = t.ainr
 AND log.column_name = 'TERM'
 ORDER BY changed_at
 FETCH FIRST 1 ROWS ONLY) AS "Term Org"
-, to_char(to_date(t.term,'YYMMDD'),'IW') "Term KW"
+, CASE WHEN LENGTH(TRIM(t.term)) = 6
+       THEN to_char(to_date(TRIM(t.term) DEFAULT NULL ON CONVERSION ERROR,'YYMMDD'),'IW') END "Term KW"
 ,(select text1 from t065sch s where s.schl = t.tour and s.sart = 'TOUR') Tour
 , versandnr "Versand Nr"
 , gesamtgewicht
@@ -99,6 +110,26 @@ FROM dip_anarbeitung a
 LEFT JOIN dip_anarbeitungsartikel art
 ON a.anarbeitungsartikel = art.oid
 GROUP BY a.position
+),
+ls AS ( /* Lieferscheine je Auftrag zusammenfassen: eine Zeile je Auftrag */
+SELECT a.manr,
+a.ainr,
+MIN(a.kdnr) AS kdnr,
+MIN(a.aart) AS aart,
+LISTAGG(a.stat ||
+CASE WHEN a.stat = 3
+THEN DECODE(a.stli,'-1','L','99','K',a.stli)
+ELSE ' ' END, '/')
+WITHIN GROUP (ORDER BY a.lauf) AS stat,
+LISTAGG(DISTINCT s.versandnr, ', ')
+WITHIN GROUP (ORDER BY s.versandnr) AS versandnr
+FROM t082auli a
+LEFT JOIN t690vai s ON s.manr = a.manr
+AND s.ainr = a.ainr
+AND s.lauf = a.lauf
+WHERE a.stat IN ('1','2','3')
+AND a.aart IN ('BV','GA','GD','GL','LD','LE','LM','LS','RB','RG','RR')
+GROUP BY a.manr, a.ainr
 )
 SELECT c.oid,
 a.kdnr,
@@ -106,14 +137,11 @@ e.name,
 a.ainr,
 b.lanr,
 b.sacnr,
-(SELECT u.nname FROM t066vtr u WHERE u.vtrn = b.venr) AS vertreter,
+(SELECT u.nname FROM t066vtr u WHERE u.manr = b.manr AND u.vtrn = b.venr) AS vertreter,
 b.venr,
 b.adat,
 a.aart,
-a.stat ||
-CASE WHEN a.stat = 3
-THEN DECODE(a.stli,'-1','L','99','K',a.stli)
-ELSE ' ' END AS stat,
+a.stat,
 CASE /* Fertig-Status Auftrag */
 WHEN c.fertig = 1 THEN 2
 WHEN NVL(c.fertig,0) = 0 THEN
@@ -145,29 +173,24 @@ b.bang,
 b.benr,
 b.term,
 e.tour,
-s.versandnr,
+a.versandnr,
 c.schneidtermin,
 c.Termin1 StartAnarbeitung,
 c.laufzeit,
 round(c.gesamtgewicht,1) gesamtgewicht
-FROM t082auli a
-JOIN t081auk b ON b.ainr = a.ainr
+FROM ls a
+JOIN t081auk b ON b.manr = a.manr AND b.ainr = a.ainr
 JOIN dip_auftrag c ON c.auftragsnr= a.ainr
 JOIN dip_position d ON d.rootorder = c.oid
-JOIN t056ad e ON a.kdnr = e.adrn
-LEFT JOIN t690vai s ON a.manr = s.manr
-AND a.ainr = s.ainr
-AND a.lauf = s.lauf
+JOIN t056ad e ON e.manr = a.manr AND e.sart = 'K' AND e.adrn = a.kdnr
 LEFT JOIN anarbeit an ON an.position = d.oid
-WHERE a.stat IN ('1','2','3','3L')
-AND a.aart IN ('BV','GA','GD','GL','LD','LE','LM','LS','RB','RG','RR')
-AND b.adat BETWEEN DATE '2018-01-01' AND DATE '2036-06-30'
+WHERE b.adat BETWEEN DATE '2018-01-01' AND DATE '2036-06-30'
 AND d.machine <> 6
 AND d.gcrecord IS NULL
 AND c.gcrecord IS NULL
-GROUP BY c.oid, a.kdnr, e.name, a.ainr, b.lanr, b.sacnr, b.venr,
-b.adat, a.aart, a.stat, a.stli,
+GROUP BY c.oid, a.kdnr, e.name, a.ainr, b.manr, b.lanr, b.sacnr, b.venr,
+b.adat, a.aart, a.stat,
 c.fertig, c.geschnitten, c.Rechnungsbetr_A6a2b711, c.kosten,
-b.bang, b.benr, b.term, e.tour, s.versandnr,
+b.bang, b.benr, b.term, e.tour, a.versandnr,
 c.schneidtermin, c.Termin1, c.laufzeit, c.gesamtgewicht
 ) t

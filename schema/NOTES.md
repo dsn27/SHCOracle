@@ -692,6 +692,11 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
   Schweißen `74` · Programmieren `65` · Kanten `64, 69, 312` ·
   Bohren `70, 71, 62, 82, 85, 105–108, 88, 9, 63, 10, 91–104` und **Reiben `66, 67, 68`** (Kundenwunsch 2026-12-21) ·
   Extern `87, 86, 131, 133, 231, 271, 79, 78` · alle übrigen = „Weitere Anarb“.
+- LogiCAL-Werte (`DIP_AUFTRAG`, `DIP_POSITION`, `DIP_ANARBEITUNG`) gelten für den **ganzen Auftrag**; auch `LM`-Aufträge
+  können mehrere Lieferscheine haben (`T082AULI.LAUF` 1/2, Prüfung 2026-12-21: 4 von 331 offenen Aufträgen). Join
+  `T082AULI` → `DIP_AUFTRAG` darum vorher je `MANR, AINR` verdichten, sonst doppelte Werte.
+- HS: 20 Kundennummern gibt es auch als Lieferantennummer (`T056AD` `SART 'K'`/`'L'`), 141 Aufträge haben `T081AUK.TERM`
+  im Wochenformat `JJWW` (4-stellig) → `to_date(term,'YYMMDD')` nur bei Länge 6 (Stand 2026-12-21).
 - Neue Anarbeitungsartikel in LogiCAL erscheinen sonst nur als „Weitere Anarb“ – dann an allen drei Stellen der
   Abfrage nachpflegen (Spaltenliste, NOT-IN-Liste `wflag`, Liste „Nur Laser Auftrag“).
 
