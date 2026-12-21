@@ -9,7 +9,7 @@
 --           - Reiben (OID 66, 67, 68) wird bei Bohren gezählt (Bohren Anzahl/Fertig,
 --             Zielerfüllung), nicht mehr als „Weitere Anarb“ (Kundenwunsch per E-Mail).
 --           - Kanten 312 und Reiben zählen bei „Nur Laser Auftrag“ als Anarbeitung.
---           Änderung noch nicht vom Benutzer ausgeführt/geprüft.
+--           Vom Benutzer in HS ausgeführt am 2026-12-21: läuft fehlerfrei.
 -- Zuordnung Anarbeitungsartikel (DIP_ANARBEITUNG.ANARBEITUNGSARTIKEL):
 --   Schweißen 74 · Programmieren 65 · Kanten 64, 69, 312
 --   Bohren 70, 71, 62, 82, 85, 105–108, 88, 9, 63, 10, 91–104, 66–68 (Reiben)
