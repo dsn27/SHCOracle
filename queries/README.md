@@ -19,6 +19,7 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 | `hs_blechchargen_ausbuchliste_kunde.sql` | Kundenliste der auszubuchenden Blech-Chargen, HS | SELECT |
 | `hs_blechchargen_man_ausbuchen.sql` | Von Hand eingebuchte Blech-Chargen (MAN) ausbuchen, HS | DML |
 | `hs_rechnungssperre_blech_analyse.sql` | Ursache der Rechnungssperren bei Blechartikeln aus LogiCAL-Aufträgen, HS | SELECT |
+| `hs_logical_auftragsliste_anarbeitung.sql` | Excel-Auftragsliste des Kunden: LogiCAL-Aufträge mit VK Material/Lohn, Zeiten, Anarbeitungen je Art, Terminen, HS | SELECT |
 
 ### Bereinigung Kommunikation `T042WKOM` (SHC, 2026-12-02) – in dieser Reihenfolge
 1. `t042wkom_mail_schraegstrich.sql` – `/` statt `@` (enthält die Sicherung aller Mail-Zeilen)

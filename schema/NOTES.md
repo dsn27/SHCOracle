@@ -684,6 +684,22 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
 - Änderungsvorschlag für SHC (Code, Fragen, Test): `shc-aenderungen/SHC043_HERZAU_UK_ohne_Lagerfuehrung.md`.
 - Weiter offen: Was ist Lager 69? Mengenabgleich der aktiven Chargen gegen LogiCAL (Gewicht der Tafeln).
 
+### Anarbeitungen in LogiCAL (`DIP_ANARBEITUNG`) – Zuordnung der Kunden-Auftragsliste (2026-12-21)
+- `DIP_ANARBEITUNG.POSITION` → `DIP_POSITION.OID`, `DIP_POSITION.ROOTORDER` → `DIP_AUFTRAG.OID`,
+  `DIP_AUFTRAG.AUFTRAGSNR` = `AINR`. Art der Anarbeitung = `ANARBEITUNGSARTIKEL` → `DIP_ANARBEITUNGSARTIKEL.OID`
+  (`NAME`); Mengen `ANZAHL`, `ANZAHLFERTIG`.
+- Gruppierung in der Excel-Liste des Kunden (`queries/hs_logical_auftragsliste_anarbeitung.sql`), OIDs vom Kunden:
+  Schweißen `74` · Programmieren `65` · Kanten `64, 69, 312` ·
+  Bohren `70, 71, 62, 82, 85, 105–108, 88, 9, 63, 10, 91–104` und **Reiben `66, 67, 68`** (Kundenwunsch 2026-12-21) ·
+  Extern `87, 86, 131, 133, 231, 271, 79, 78` · alle übrigen = „Weitere Anarb“.
+- LogiCAL-Werte (`DIP_AUFTRAG`, `DIP_POSITION`, `DIP_ANARBEITUNG`) gelten für den **ganzen Auftrag**; auch `LM`-Aufträge
+  können mehrere Lieferscheine haben (`T082AULI.LAUF` 1/2, Prüfung 2026-12-21: 4 von 331 offenen Aufträgen). Join
+  `T082AULI` → `DIP_AUFTRAG` darum vorher je `MANR, AINR` verdichten, sonst doppelte Werte.
+- HS: 20 Kundennummern gibt es auch als Lieferantennummer (`T056AD` `SART 'K'`/`'L'`), 141 Aufträge haben `T081AUK.TERM`
+  im Wochenformat `JJWW` (4-stellig) → `to_date(term,'YYMMDD')` nur bei Länge 6 (Stand 2026-12-21).
+- Neue Anarbeitungsartikel in LogiCAL erscheinen sonst nur als „Weitere Anarb“ – dann an allen drei Stellen der
+  Abfrage nachpflegen (Spaltenliste, NOT-IN-Liste `wflag`, Liste „Nur Laser Auftrag“).
+
 ### Rechnungssperre – Stand (2026-11-26)
 - Kundenunterlage erstellt (Link oben), Empfehlung Weg A (`LAGERFORTSONDER` LM/66,69), C (SHC043 setzt `NEGA = 2` nur an
   der Blechkomponente) als dauerhafte Lösung. **Wartet auf:** Freigabe Kunde, Klärung mit SHC (Konstante in der
