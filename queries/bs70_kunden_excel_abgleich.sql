@@ -6,7 +6,7 @@
 -- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
 --           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 4-7 (Vorschau, Prüfungen,
 --           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; Sicherung (8) angelegt;
---           5c gelesen; offen: Änderungen ab Schritt 9.
+--           5c gelesen; Schritt 9 (T056AD) ausgeführt; offen: Schritt 10.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -420,7 +420,8 @@ select g.table_name, g.trigger_name, g.status, g.triggering_event, g.trigger_typ
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 9: Kundenstamm T056AD schreiben (noch nicht ausgeführt; 9a/9b Vorschläge, noch nicht bestätigt)
+-- Schritt 9: Kundenstamm T056AD schreiben (ausgeführt 2026-12-22, Kontrolle 2766 / alles 0; commit und ob 9a/9b
+--   mit ausgeführt wurden, noch nicht bestätigt)
 --   Ein einziges UPDATE für alle Felder: Trigger (Protokoll, DATEV, LVS) laufen je Zeile nur einmal.
 --   IDNR leer in der Hilfstabelle = Feld leeren (' '); leere Kreditorennummer = SHCWare-Wert behalten.
 -- -------------------------------------------------------------------------------------
@@ -469,3 +470,95 @@ select count(*) kunden
   from tmp_kd_mhc_20261222 x
   join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
   join t056ad_bak_20261222 b on b.manr = t.manr and b.sart = t.sart and b.adrn = t.adrn;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 10: Mailadressen (email1, INVOIC mit KommKz E) und ZUGFeRD schreiben (noch nicht ausgeführt)
+-- -------------------------------------------------------------------------------------
+-- 10a) Vorprüfung (erwartet: K / email1 / 6 / 1108 / 1108 und K / INVOIC / 13 / 10 / 10)
+select w.kenn, w.art, w.folge, count(*) zeilen, count(distinct w.adrn) kunden
+  from t042wkom w
+ where w.manr = 70 and w.sart = 'K' and w.persnr = 0
+   and upper(w.art) in ('EMAIL1', 'INVOIC')
+ group by w.kenn, w.art, w.folge;
+
+-- 10b) email1: vorhandene Einträge füllen/ändern, KommKz E
+update t042wkom w
+   set (w.nr, w.telkz) =
+       (select trim(x.mail_asp), 'E' from tmp_kd_mhc_20261222 x where x.adrn = w.adrn)
+ where w.manr = 70 and w.sart = 'K' and w.persnr = 0 and w.art = 'email1'
+   and exists (select 1 from tmp_kd_mhc_20261222 x
+                where x.adrn = w.adrn and trim(x.mail_asp) is not null
+                  and (nvl(trim(w.nr), '#') <> trim(x.mail_asp) or nvl(w.telkz, '#') <> 'E'));
+
+-- 10c) email1: neue Einträge (10b + 10c zusammen: 2431)
+insert into t042wkom (manr, sart, adrn, persnr, kenn, art, nr, folge, telkz, telnr)
+select 70, 'K', x.adrn, 0, 'K', 'email1', trim(x.mail_asp), 6, 'E', ' '
+  from tmp_kd_mhc_20261222 x
+ where trim(x.mail_asp) is not null
+   and not exists (select 1 from t042wkom w
+                    where w.manr = 70 and w.sart = 'K' and w.adrn = x.adrn
+                      and w.persnr = 0 and w.art = 'email1');
+
+-- 10d) INVOIC: vorhandene Einträge ändern, KommKz E (3 bis 4 Zeilen)
+update t042wkom w
+   set (w.nr, w.telkz) =
+       (select trim(x.mail_rech), 'E' from tmp_kd_mhc_20261222 x where x.adrn = w.adrn)
+ where w.manr = 70 and w.sart = 'K' and w.persnr = 0 and w.art = 'INVOIC'
+   and exists (select 1 from tmp_kd_mhc_20261222 x
+                where x.adrn = w.adrn and trim(x.mail_rech) is not null
+                  and (nvl(trim(w.nr), '#') <> trim(x.mail_rech) or nvl(w.telkz, '#') <> 'E'));
+
+-- 10e) INVOIC: neue Einträge (erwartet: 2438)
+insert into t042wkom (manr, sart, adrn, persnr, kenn, art, nr, folge, telkz, telnr)
+select 70, 'K', x.adrn, 0, 'K', 'INVOIC', trim(x.mail_rech), 13, 'E', ' '
+  from tmp_kd_mhc_20261222 x
+ where trim(x.mail_rech) is not null
+   and not exists (select 1 from t042wkom w
+                    where w.manr = 70 and w.sart = 'K' and w.adrn = x.adrn
+                      and w.persnr = 0 and w.art = 'INVOIC');
+
+-- 10f) KommKz E auch bei den übrigen Einträgen (10b + 10f zusammen rund 1108)
+update t042wkom w
+   set w.telkz = 'E'
+ where w.manr = 70 and w.sart = 'K' and w.persnr = 0
+   and w.art in ('email1', 'INVOIC')
+   and nvl(w.telkz, '#') <> 'E';
+
+-- 10g) ZUGFeRD-Kennzeichen (erwartet: 2762)
+merge into t337infp u
+using (select x.adrn, trim(x.zugferd) wert from tmp_kd_mhc_20261222 x
+        where trim(x.zugferd) is not null) q
+   on (u.sart = 'KND' and u.infokz = 'ZUG' and u.manr = 70 and u.sart56 = 'K' and u.adrn = q.adrn)
+ when matched then
+      update set u.inhalt1 = q.wert where nvl(trim(u.inhalt1), '#') <> q.wert
+ when not matched then
+      insert (sart, infokz, manr, sart56, adrn, inhalt1)
+      values ('KND', 'ZUG', 70, 'K', q.adrn, q.wert);
+
+-- 10h) Kontrolle: INVOIC 2447/2447, ZUG 2766/2766, email1 2431/2431, sonst 0 -> commit; sonst rollback;
+with m as (
+  select w.adrn, w.art, count(*) anz, max(trim(w.nr)) nr
+        ,sum(case when w.telkz = 'E' then 0 else 1 end) ohne_e
+    from t042wkom w
+   where w.manr = 70 and w.sart = 'K' and w.persnr = 0 and w.art in ('email1', 'INVOIC')
+   group by w.adrn, w.art
+  union all
+  select u.adrn, 'ZUG', count(*), max(trim(u.inhalt1)), 0
+    from t337infp u
+   where u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG'
+   group by u.adrn
+), e as (
+            select x.adrn, 'email1' art, trim(x.mail_asp) wert from tmp_kd_mhc_20261222 x
+  union all select x.adrn, 'INVOIC', trim(x.mail_rech) from tmp_kd_mhc_20261222 x
+  union all select x.adrn, 'ZUG',    trim(x.zugferd)   from tmp_kd_mhc_20261222 x
+)
+select e.art, count(e.wert) soll
+      ,sum(case when e.wert = m.nr then 1 else 0 end) gleich
+      ,sum(case when e.wert is not null and e.wert <> nvl(m.nr, '#') then 1 else 0 end) abweichend
+      ,sum(case when m.anz > 1 then 1 else 0 end) doppelt
+      ,sum(nvl(m.ohne_e, 0)) kommkz_fehlt
+  from e
+  left join m on m.adrn = e.adrn and m.art = e.art
+ group by e.art
+ order by e.art;
