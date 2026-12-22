@@ -708,8 +708,10 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
 - Die Ursache besteht weiter → bis `LAGERFORTSONDER` o.ä. umgesetzt ist, entstehen neue MAN-Chargen.
 
 ### Rechnungssperre – Stand (2026-11-26)
+- **Update 2026-12-22: Kunde hat der Lösung grundsätzlich zugestimmt, Umsetzung erst im Januar 2027.** Vorher noch mit
+  SHC klären (Punkte unten). Bis dahin können neue MAN-Chargen entstehen → vor/nach der Umstellung ggf. erneut bereinigen.
 - Kundenunterlage erstellt (Link oben), Empfehlung Weg A (`LAGERFORTSONDER` LM/66,69), C (SHC043 setzt `NEGA = 2` nur an
-  der Blechkomponente) als dauerhafte Lösung. **Wartet auf:** Freigabe Kunde, Klärung mit SHC (Konstante in der
+  der Blechkomponente) als dauerhafte Lösung. **Wartet auf:** Klärung mit SHC (Konstante in der
   Version wirksam? Statistik/Einstandspreis/Rohertrag ohne Lagerführung? Kosten C).
 - Danach: Konstante setzen, an nächster LogiCAL-Rechnung prüfen. (Die MAN-Chargen 011438, 011453, 011454 wurden
   bereits mit der zweiten Bereinigung am 2026-12-22 ausgebucht, siehe oben.)
