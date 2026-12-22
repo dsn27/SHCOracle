@@ -10,6 +10,8 @@
 --           fehlen teilweise in SHCWare -> gegen die DB vergleichen, nicht nur Markiertes übernehmen.
 -- Regeln  : '.' in der Excel ist ein echter Wert und wird so übernommen (Benutzer 2026-12-22).
 --           Vorschau: Fälle, in denen '.' einen gefüllten SHCWare-Wert ersetzen würde, einzeln vorlegen.
+--           Eigene Adresse rechnungsversand@megahertzcom.de als E-Rechnungs-Adresse (21 Kunden) ist
+--           gewollt und wird übernommen (Benutzer 2026-12-22).
 -- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
 --           - 170 rote Zeilen (nur über ADNR zugeordnet, ROT = 'J'): weglassen? (Vorschlag)
 --           - Ziel-Art der Mail (E-MAIL oder email1) und Ziel der Rechnungsmail (INVOIC / T679ERK)
