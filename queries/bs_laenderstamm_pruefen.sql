@@ -1,8 +1,8 @@
 -- =====================================================================================
 -- Zweck   : Länderstamm (T065SCH, SART 'LS') prüfen und korrigieren, damit das Land in E-Rechnungen richtig ankommt
 -- Mandant : BS (Länderstamm steht unter BETR 0 und gilt damit für Betrieb 30 UND 70)
--- Status  : Schritte 1-2 ausgeführt 2026-12-22 (6 Länder angelegt, Kontrolle wie erwartet; COMMIT noch nicht bestätigt).
---           Offen: falsche Länderkürzel in T056AD.LAND, Betrieb 30 (beauftragt 2026-12-22, Schritt 3 ff.). Sicherung: T065SCH_BAK_20261222
+-- Status  : abgeschlossen 2026-12-22, Schritte 1-4 ausgeführt, Endkontrolle 193 / 193 / 0, COMMIT vom Benutzer bestätigt.
+--           Später löschen: TMP_LAND_BS30_20261222, T065SCH_BAK_20261222, T056AD_BAK_20261222_30
 -- Logik   : Shc_Utl_Isocodes.fGetIso_Country (Quelltext gelesen 2026-12-22): ISOCODE = V000COUNTRIES.ID -> ISO-Code;
 --           sonst wird ISOCODE selbst genommen, wenn er für die Norm gültig ist; sonst KEIN Land in der Rechnung.
 -- =====================================================================================
@@ -154,7 +154,7 @@ select a.manr, a.sart, a.adrn, trim(a.name) name, trim(a.land) land_alt
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 4: Länderkürzel in Betrieb 30 berichtigen (AutoCommit AUS; noch nicht ausgeführt)
+-- Schritt 4: Länderkürzel in Betrieb 30 berichtigen (AutoCommit AUS; ausgeführt 2026-12-22)
 --   T056AD_PLZ_ORT_LISTE läuft nur bei Änderung von PLZ/Ort, also hier nicht. DATEV merkt die Adressen vor.
 -- -------------------------------------------------------------------------------------
 -- 4a) Hilfstabelle mit altem und neuem Kürzel (193 Zeilen)
