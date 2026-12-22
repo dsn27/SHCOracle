@@ -19,6 +19,8 @@
 -- Ziele   : (Benutzer 2026-12-22) E-Mail Ansprechpartner -> T042WKOM ART 'email1', E-Rechnung-Adresse -> T042WKOM
 --           ART 'INVOIC', jeweils PERSNR 0 und KommKz TELKZ = 'E'; Kreditorennummer -> T056AD.KULI;
 --           Leitweg-ID/USt-ID/Steuernummer -> T056AD.LEITWEGID/IDNR/REFNR; Zugferd -> T337INFP INFOKZ 'ZUG'.
+--           Vorhandene Steuernummern (REFNR, außer '.') NIE ersetzen, führende Nullen behalten, Land Deutschland
+--           = 'D' statt 'DE' (Benutzer 2026-12-22) -> Schritt 7 bereinigt die Hilfstabelle entsprechend.
 -- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
 --           - LAND wird mit gepflegt (Benutzer 2026-12-22), Kürzel vorher mit T065SCH SART 'LS' abgleichen (Schritt 5)
 --           - vorhandene Einträge unter 'E-MAIL' (422): stehen lassen?
@@ -255,7 +257,7 @@ select v.land_alt, v.land_neu
 -- Schritt 6: Details alt -> neu, wo SHCWare schon einen Wert hat (ohne Land)
 --   Ergebnis 2026-12-22 (405 Zeilen): IDNR 249 x nur Schreibweise, 36 anderer Wert, 4 Punkt statt Wert (alte Werte
 --   ungültig, ok); REFNR 17 anderer Wert, 13 Punkt statt Wert; email1 74, INVOIC 3, KULI 3.
---   Vorschlag, DB-Wert behalten (noch nicht bestätigt):
+--   DB-Wert behalten (Benutzer 2026-12-22: alle vorhandenen Steuernummern, führende Nullen), u.a.:
 --   - REFNR echte Steuernummer statt '.': 300291, 300359, 300435, 300456, 300488, 300534
 --   - führende Nullen in Excel verloren: REFNR 302429, 302768, 302899, 303624; KULI 301101
 -- -------------------------------------------------------------------------------------
@@ -320,3 +322,43 @@ select s.name, s.type, s.line, trim(s.text) text
    and (   regexp_like(s.text, 'isocode|countryid|idnr|leitweg', 'i')
         or (s.text like '%''LS''%' and regexp_like(s.text, 'sart|t065', 'i')))
  order by s.name, s.type, s.line;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 7: Hilfstabelle nach den Regeln des Benutzers anpassen (noch nicht ausgeführt)
+-- -------------------------------------------------------------------------------------
+-- 1) Land: DE -> D (erwartet: 2639 Zeilen)
+update tmp_kd_mhc_20261222 x
+   set x.land = 'D'
+ where trim(x.land) = 'DE';
+
+-- 2) vorhandene Steuernummern behalten (erwartet: 28 Zeilen)
+update tmp_kd_mhc_20261222 x
+   set x.refnr = (select trim(t.refnr) from t056ad t
+                   where t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn)
+ where exists (select 1 from t056ad t
+                where t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
+                  and trim(t.refnr) is not null
+                  and trim(t.refnr) <> '.'
+                  and trim(t.refnr) <> trim(x.refnr));
+
+-- 3) Kreditorennummer mit führenden Nullen behalten (erwartet: 1 Zeile)
+update tmp_kd_mhc_20261222 x
+   set x.kreditor = (select trim(t.kuli) from t056ad t
+                      where t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn)
+ where x.adrn = '301101';
+
+-- 4) DK behalten, DEK gibt es im Länderstamm nicht (erwartet: 1 Zeile)
+update tmp_kd_mhc_20261222 x
+   set x.land = 'DK'
+ where x.adrn = '301154' and trim(x.land) = 'DEK';
+
+commit;
+
+-- Kontrolle: erwartet 2472 / 23 / 2562 / 2 / 2
+select sum(case when trim(t.land)  is null and trim(x.land)  is not null then 1 else 0 end) land_neu
+      ,sum(case when trim(t.land)  <> trim(x.land)                       then 1 else 0 end) land_geaendert
+      ,sum(case when trim(t.refnr) is null and trim(x.refnr) is not null then 1 else 0 end) refnr_neu
+      ,sum(case when trim(t.refnr) <> trim(x.refnr)                      then 1 else 0 end) refnr_geaendert
+      ,sum(case when trim(t.kuli)  <> trim(x.kreditor)                   then 1 else 0 end) kuli_geaendert
+  from tmp_kd_mhc_20261222 x
+  join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn;
