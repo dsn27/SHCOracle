@@ -221,7 +221,11 @@ select '9 KommKz <> E: ' || k.art || ' / Folge ' || k.folge
 -- Schritt 5: Land alt -> neu, Kürzel im Länderstamm T065SCH (SART 'LS') vorhanden?
 --   Ergebnis 2026-12-22: nur 4 echte Änderungen: leer -> DE 2.471, D -> DE 145, leer -> NL 1, DK -> DEK 1 (DEK fehlt im
 --   Länderstamm, vermutlich Tippfehler). Alle übrigen Kürzel stehen schon so in SHCWare. Nicht im Länderstamm:
---   B, US, UK, LT, SL, HR, TU, FI, SE, I, EE (17 Kunden). OFFEN: ISOCODE zu 'DE' ist 'DEU' statt 'DE' (E-Rechnung!)
+--   B, US, UK, LT, SL, HR, TU, FI, SE, I, EE (17 Kunden). 
+--   Länderstamm (nur BETR 0): D und DE sind gleich hinterlegt (ISOCODE 'DEU', TEXT1 'GER', TEXT2 'DE'). TEXT2 ist überall
+--   der zweistellige ISO-Code, ISOCODE nicht (DE/D 'DEU', A 'A'). OFFEN: welche Spalte nutzt die E-Rechnung? (5b)
+--   Bereinigung möglich (nicht beauftragt): B->BE, US->USA, UK->GB, TU->TR, FI->FIN, SE->SW, I->IT, DK->DAN;
+--   im Länderstamm fehlen LT, HR, EE und Slowenien (SL).
 -- -------------------------------------------------------------------------------------
 with ls as (
   select trim(s.schl) schl, max(trim(s.isocode)) isocode, max(trim(s.text4)) landname
@@ -300,3 +304,14 @@ select s.betr, s.schl, s.isocode, s.text1, s.text2, s.text3, s.text4
   from t065sch s
  where s.sart = 'LS'
  order by s.schl, s.betr;
+
+-- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung? (Quelltext, noch nicht ausgeführt)
+select s.name, s.type, s.line, trim(s.text) text
+  from all_source s
+ where s.owner = user
+   and s.name in (select z.name from all_source z
+                   where z.owner = user
+                     and regexp_like(z.text, 'zugferd|xrechnung|countryid', 'i'))
+   and (   regexp_like(s.text, 'isocode|countryid', 'i')
+        or (s.text like '%''LS''%' and regexp_like(s.text, 'sart|t065', 'i')))
+ order by s.name, s.type, s.line;
