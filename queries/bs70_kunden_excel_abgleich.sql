@@ -16,9 +16,12 @@
 --           2. Fassung der Excel (2026-12-22): 24 kaputte Mailadressen und 2 Zellen mit doppelter USt-ID
 --           vom Benutzer korrigiert. Fragliche Restwerte (ADRN 300319, 301021, 301120, 302389)
 --           bleiben laut Benutzer wie in der Excel.
+-- Ziele   : (Benutzer 2026-12-22) E-Mail Ansprechpartner -> T042WKOM ART 'email1', E-Rechnung-Adresse -> T042WKOM
+--           ART 'INVOIC', jeweils PERSNR 0 und KommKz TELKZ = 'E'; Kreditorennummer -> T056AD.KULI;
+--           Leitweg-ID/USt-ID/Steuernummer -> T056AD.LEITWEGID/IDNR/REFNR; Zugferd -> T337INFP INFOKZ 'ZUG'.
 -- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
---           - 170 rote Zeilen (nur über ADNR zugeordnet, ROT = 'J'): weglassen? (Vorschlag)
---           - Ziel-Art der Mail (E-MAIL oder email1) und Ziel der Rechnungsmail (INVOIC / T679ERK)
+--           - LAND nur vergleichen, nicht ändern? (Vorschlag)
+--           - vorhandene Einträge unter 'E-MAIL' (422): stehen lassen?
 -- =====================================================================================
 
 
@@ -153,3 +156,58 @@ select '4 Import', 'alte Excel-Fassung (Soll 0)', count(*), count(*), null, null
   from x
  where x.idnr like '%,%'
  order by 1, 2;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 4: Vorschau je Feld (nur lesend, noch nicht ausgeführt; nach der Änderung wiederholen)
+-- -------------------------------------------------------------------------------------
+with mail as (
+  select w.adrn, upper(w.art) art, max(trim(w.nr)) nr
+    from t042wkom w
+   where w.manr = 70 and w.sart = 'K' and w.persnr = 0
+     and upper(w.art) in ('EMAIL1', 'INVOIC')
+   group by w.adrn, upper(w.art)
+), v as (
+  select x.adrn
+        ,trim(x.mail_asp)  x_asp,  m1.nr             d_asp
+        ,trim(x.mail_rech) x_rech, m2.nr             d_rech
+        ,trim(x.leitwegid) x_leit, trim(t.leitwegid) d_leit
+        ,trim(x.idnr)      x_idnr, trim(t.idnr)      d_idnr
+        ,trim(x.refnr)     x_ref,  trim(t.refnr)     d_ref
+        ,trim(x.zugferd)   x_zug,  trim(u.inhalt1)   d_zug
+        ,trim(x.kreditor)  x_kuli, trim(t.kuli)      d_kuli
+        ,trim(x.land)      x_land, trim(t.land)      d_land
+    from tmp_kd_mhc_20261222 x
+    join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
+    left join mail m1 on m1.adrn = t.adrn and m1.art = 'EMAIL1'
+    left join mail m2 on m2.adrn = t.adrn and m2.art = 'INVOIC'
+    left join t337infp u on u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K'
+                        and u.infokz = 'ZUG' and u.adrn = t.adrn
+), w as (
+            select '1 email1'    feld, x_asp  x, d_asp  d from v
+  union all select '2 INVOIC'    feld, x_rech x, d_rech d from v
+  union all select '3 LEITWEGID' feld, x_leit x, d_leit d from v
+  union all select '4 IDNR'      feld, x_idnr x, d_idnr d from v
+  union all select '5 REFNR'     feld, x_ref  x, d_ref  d from v
+  union all select '6 ZUGFERD'   feld, x_zug  x, d_zug  d from v
+  union all select '7 KULI'      feld, x_kuli x, d_kuli d from v
+  union all select '8 LAND (nur Kontrolle)' feld, x_land x, d_land d from v
+)
+select w.feld
+      ,sum(case when w.x is not null and w.d is null  then 1 else 0 end) neu
+      ,sum(case when w.x = '.'       and w.d is null  then 1 else 0 end) davon_neu_punkt
+      ,sum(case when w.x <> w.d                       then 1 else 0 end) geaendert
+      ,sum(case when w.x = '.'       and w.d <> '.'   then 1 else 0 end) davon_punkt_statt_wert
+      ,sum(case when w.x is null and w.d is not null  then 1 else 0 end) excel_leer_bleibt
+      ,sum(case when w.x = w.d or (w.x is null and w.d is null) then 1 else 0 end) unveraendert
+  from w
+ group by w.feld
+union all
+select '9 KommKz <> E: ' || k.art || ' / Folge ' || k.folge
+      ,0, 0, count(*), 0, 0, 0
+  from t042wkom k
+ where k.manr = 70 and k.sart = 'K' and k.persnr = 0
+   and upper(k.art) in ('EMAIL1', 'INVOIC')
+   and (k.telkz is null or k.telkz <> 'E')
+ group by k.art, k.folge
+ order by 1;
