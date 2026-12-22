@@ -20,7 +20,7 @@
 --           ART 'INVOIC', jeweils PERSNR 0 und KommKz TELKZ = 'E'; Kreditorennummer -> T056AD.KULI;
 --           Leitweg-ID/USt-ID/Steuernummer -> T056AD.LEITWEGID/IDNR/REFNR; Zugferd -> T337INFP INFOKZ 'ZUG'.
 -- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
---           - LAND nur vergleichen, nicht ändern? (Vorschlag)
+--           - LAND wird mit gepflegt (Benutzer 2026-12-22), Kürzel vorher mit T065SCH SART 'LS' abgleichen (Schritt 5)
 --           - vorhandene Einträge unter 'E-MAIL' (422): stehen lassen?
 -- =====================================================================================
 
@@ -191,7 +191,7 @@ with mail as (
   union all select '5 REFNR'     feld, x_ref  x, d_ref  d from v
   union all select '6 ZUGFERD'   feld, x_zug  x, d_zug  d from v
   union all select '7 KULI'      feld, x_kuli x, d_kuli d from v
-  union all select '8 LAND (nur Kontrolle)' feld, x_land x, d_land d from v
+  union all select '8 LAND' feld, x_land x, d_land d from v
 )
 select w.feld
       ,sum(case when w.x is not null and w.d is null  then 1 else 0 end) neu
@@ -211,3 +211,30 @@ select '9 KommKz <> E: ' || k.art || ' / Folge ' || k.folge
    and (k.telkz is null or k.telkz <> 'E')
  group by k.art, k.folge
  order by 1;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 5: Land alt -> neu, Kürzel im Länderstamm T065SCH (SART 'LS') vorhanden? (noch nicht ausgeführt)
+-- -------------------------------------------------------------------------------------
+with ls as (
+  select trim(s.schl) schl, max(trim(s.isocode)) isocode, max(trim(s.text4)) landname
+    from t065sch s
+   where s.sart = 'LS'
+   group by trim(s.schl)
+), v as (
+  select trim(t.land) land_alt, trim(x.land) land_neu, x.adrn
+    from tmp_kd_mhc_20261222 x
+    join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
+)
+select v.land_alt, v.land_neu
+      ,case when v.land_alt = v.land_neu then 'gleich' else 'wird geaendert' end aenderung
+      ,count(*) kunden
+      ,case when l.schl is null then 'NEIN' else 'ja' end neu_im_laenderstamm
+      ,l.isocode iso_neu, l.landname
+      ,min(v.adrn) bsp_kunde
+  from v
+  left join ls l on l.schl = v.land_neu
+ group by v.land_alt, v.land_neu
+         ,case when v.land_alt = v.land_neu then 'gleich' else 'wird geaendert' end
+         ,case when l.schl is null then 'NEIN' else 'ja' end, l.isocode, l.landname
+ order by 3 desc, 4 desc;
