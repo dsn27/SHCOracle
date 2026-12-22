@@ -16,6 +16,15 @@
 --           Sicherungen: HS.T036MENG_BAK_20261125, HS.T075LAG_BAK_20261125 (einige Wochen behalten);
 --           Hilfstabelle HS.TMP_BLECH_MAN_20261125 nach ein paar Tagen löschen.
 --           Wiederverwendung: Datum/Tabellennamen anpassen, Erwartungswerte (179/135) neu ermitteln.
+-- Wiederholung 2026-12-22 (6 neue MAN-Chargen, Lager 66: 011438, 011439, 011453, 011454, 011455, 011502):
+--           Prüfung (Schritt 5) vollständig ok, COMMIT durch Benutzer am 2026-12-22.
+--           6 Chargen / 3.491,80 kg; T075LAG VERF 3.402,12 → 80,72, EFFB 3.468,00 → 146,60;
+--           6 × T092EP (Summe −3.321,40). Tabellen: TMP_BLECH_MAN_20261222,
+--           T036MENG_BAK_20261222, T075LAG_BAK_20261222.
+--           Abweichungen zum Skript unten: Auswahl über feste LAGO-Liste statt Eingangsdatum;
+--           UPDATE mit "and verf = t.verf" (statt "verf > 0") → Abbruch, falls sich eine Charge seit
+--           Anlage der Hilfstabelle geändert hat; Tabellen ohne Schema-Präfix.
+--           Vorher über T092EP/T036HIST geprüft: zu jeder Charge ist die Rechnung (VORG 'A') gebucht.
 --
 -- Trigger : T036MENG_NULLTRIG → SHC_BESTAND.PROTOKOLL36 schreibt je geänderter Zeile einen
 --           Satz in T036HIST (VERF_OLD/NEW, OSUSER, DATUM; PROG/VART leer, da nicht aus SHCWare).

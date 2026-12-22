@@ -529,7 +529,7 @@ verbrauchte Tafel an der Charge aus und setzt den Artikel auf die Chargensumme, 
 (Auftragsart `LM`) bucht die Blechkomponente (`T086AUP.NEGA` leer = mit Lagerführung) noch einmal ab. HS lässt keine
 negativen Bestände zu (`T070BETR.LAGF = 1`) → Rechnung gesperrt → Kunde legt MAN-Charge an (`SHC036LCV`) → der nächste
 DIP-Lauf nimmt den Artikelzugang zurück, die MAN-Charge bleibt als Leiche. 85 MAN-Chargen (~20 t) 07/2025–26.11.2026.
-Lösungsvorschlag: Konstante `DIAS/LAGERFORTSONDER` (MANR 50, Kennung `LM`, Inhalt `66,69`), Details unten.
+Lösung (entschieden 2026-12-22): `SHC043` legt die Blechkomponente ohne Lagerführung an (`NEGA = 2`), Details unten.
 Abfragen: `queries/hs_rechnungssperre_blech_analyse.sql`. Kundenunterlage (Claude Docs, 2026-11-26):
 https://claude.ai/artifact/XGGS3mMvb6ZmLWTX1x9W45
 
@@ -624,7 +624,7 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
   (Hebelschlösser, Schrauben, Gitterroste, Rohre, Flachstahl 3.477 kg, Dübelmörtel, Lohnleistungen wie lackieren/beizen).
   Geprüft: alle außer `100902` (ALMg3) **ohne Chargen und ohne Tafeln in LogiCAL** = echte Handelsware/Zukauf (68 Artikel,
   ~85 Positionen in 16 Monaten). LogiCAL übergibt das Lager nur im Kopf (`T620LP` Kopfsatz `feld19`), nicht je Position.
-- **Lösungsvorschlag (Stand 2026-11-26, noch nicht entschieden):** A) `T323FKON` `DIAS/LAGERFORTSONDER`, MANR 50, Kennung `LM`,
+- **Lösungsvorschläge (Stand 2026-11-26; entschieden 2026-12-22: Weg C):** A) `T323FKON` `DIAS/LAGERFORTSONDER`, MANR 50, Kennung `LM`,
   Inhalt `66,69` → Positionen von LogiCAL-Aufträgen in 66/69 ohne Lagerführung (Nebenwirkung: Handelsware oben bucht keinen
   Abgang mehr); B) Handelsware aus anderem Lager (braucht Lager je Position in LogiCAL/`SHC043`); C) `SHC043` setzt `NEGA = 2`
   nur an Blechkomponenten (`KZSL = 2`) – SHC-Code. Statistik/Rohertrag ohne Lagerführung mit SHC klären.
@@ -700,13 +700,24 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
 - Neue Anarbeitungsartikel in LogiCAL erscheinen sonst nur als „Weitere Anarb“ – dann an allen drei Stellen der
   Abfrage nachpflegen (Spaltenliste, NOT-IN-Liste `wflag`, Liste „Nur Laser Auftrag“).
 
-### Rechnungssperre – Stand (2026-11-26)
-- Kundenunterlage erstellt (Link oben), Empfehlung Weg A (`LAGERFORTSONDER` LM/66,69), C (SHC043 setzt `NEGA = 2` nur an
-  der Blechkomponente) als dauerhafte Lösung. **Wartet auf:** Freigabe Kunde, Klärung mit SHC (Konstante in der
-  Version wirksam? Statistik/Einstandspreis/Rohertrag ohne Lagerführung? Kosten C).
-- Danach: Konstante setzen, an nächster LogiCAL-Rechnung prüfen; erst dann neue MAN-Chargen 011438 (2.700 kg, 103802),
-  011453 (300 kg, 1016008), 011454 (270 kg, 100230) wie am 25.11. ausbuchen (`queries/hs_blechchargen_man_ausbuchen.sql`,
-  Datum/Erwartungswerte anpassen).
+### Zweite Bereinigung der MAN-Chargen (2026-12-22)
+- Kunde wollte vor der Entscheidung zur Ursache erneut aufräumen. 6 neue MAN-Chargen seit 23.11.2026 (3.491,80 kg,
+  Lager 66), zu jeder ist die zugehörige Rechnung gebucht. Ausgebucht wie am 25.11. (Artikel = Chargensumme,
+  netto −3.321,40 kg); alle Prüfwerte ok, COMMIT durch Benutzer am 2026-12-22.
+  Details im Kopf von `queries/hs_blechchargen_man_ausbuchen.sql`.
+- Die Ursache besteht weiter → bis `SHC043` angepasst ist, entstehen neue MAN-Chargen.
+
+### Rechnungssperre – Stand (2026-12-22)
+- **Entscheidung nach Gespräch mit dem Kunden: Weg C – `SHC043` wird angepasst, Umsetzung ab Januar 2027.**
+  Handelsware in `LM`-Aufträgen **muss** weiter abgebucht werden → Weg A (`LAGERFORTSONDER` LM/66,69) ist verworfen,
+  Konstante **nicht setzen**.
+- Code, Fragen an SHC und Testplan: `shc-aenderungen/SHC043_HERZAU_UK_ohne_Lagerfuehrung.md` (Entwurf, nicht getestet).
+- Offen vor dem Einbau: die vier Fragen an SHC im Entwurf (Positionsstatus, Einstandspreis/Rohertrag, Statistik, Release)
+  und Abgleich des Entwurfs mit dem dann aktuellen Stand von `SHC043`.
+- **Kein Testsystem** (gilt für alle Mandanten auf dem Server) → Einbau selbst und direkt im Echtbetrieb, zuerst eng
+  eingegrenzt; SHC wird informiert, sobald die Lösung läuft. Ablauf im Entwurf, Abschnitt „Einbau ohne Testsystem“.
+- Wirkt nur für neu übernommene Aufträge; offene `LM`-Aufträge laufen nach altem Muster aus. Danach die bis dahin
+  entstandenen MAN-Chargen ein letztes Mal ausbuchen (`queries/hs_blechchargen_man_ausbuchen.sql`).
 - Bis dahin: Kunde soll keine MAN-Chargen mehr anlegen.
 - Offen, nicht beauftragt: 256 `LE`-Aufträge ohne LogiCAL (seit 07/2025) verkaufen Blech aus 66/69 – Abgang wird vom
   nächsten DIP-Lauf vermutlich zurückgenommen, Charge bleibt → möglicherweise zweite Quelle zu hoher Chargenbestände.
