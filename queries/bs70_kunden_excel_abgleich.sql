@@ -6,7 +6,7 @@
 -- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
 --           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 4-7 (Vorschau, Prüfungen,
 --           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; Sicherung (8) angelegt;
---           offen: 5c (Quelltext E-Rechnung), Trigger (8), Änderungen.
+--           offen: 5c (Quelltext Trigger und E-Rechnung), Änderungen.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -273,22 +273,24 @@ select s.name, s.type, s.line, trim(s.text) text
         or (s.text like '%''LS''%' and regexp_like(s.text, 'sart|t065', 'i')))
  order by s.name, s.type, s.line;
 
--- 5c) Quelltext: Umwandlung des Landes und Ausgabe der USt-ID (noch nicht ausgeführt)
-select s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
-  from all_source s
- where s.owner = user
-   and s.type = 'PACKAGE BODY'
-   and (   (s.name = 'SHC_UTL_ISOCODES'
-            and exists (select 1 from all_source z
-                         where z.owner = s.owner and z.name = s.name and z.type = s.type
-                           and regexp_like(z.text, 'function +fGetIso_Country', 'i')
-                           and s.line between z.line - 5 and z.line + 120))
-        or (s.name = 'SHC_RAMAIL'
-            and exists (select 1 from all_source z
-                         where z.owner = s.owner and z.name = s.name and z.type = s.type
-                           and regexp_like(z.text, 'STR_VA_Id|TaxRegistration', 'i')
-                           and s.line between z.line - 8 and z.line + 8)))
- order by s.name, s.line;
+-- 5c) Quelltext: Trigger der drei Tabellen (Liste siehe Schritt 8), Umwandlung des Landes, Ausgabe der USt-ID
+--     (noch nicht ausgeführt)
+select s.type, s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
+  from user_source s
+ where (s.type = 'TRIGGER'
+        and s.name in (select g.trigger_name from user_triggers g
+                        where g.table_name in ('T056AD', 'T042WKOM', 'T337INFP')))
+    or (s.type = 'PACKAGE BODY' and s.name = 'SHC_UTL_ISOCODES'
+        and exists (select 1 from user_source z
+                     where z.name = s.name and z.type = s.type
+                       and regexp_like(z.text, 'function +fGetIso_Country', 'i')
+                       and s.line between z.line - 5 and z.line + 120))
+    or (s.type = 'PACKAGE BODY' and s.name = 'SHC_RAMAIL'
+        and exists (select 1 from user_source z
+                     where z.name = s.name and z.type = s.type
+                       and regexp_like(z.text, 'STR_VA_Id|TaxRegistration', 'i')
+                       and s.line between z.line - 8 and z.line + 8))
+ order by s.type desc, s.name, s.line;
 
 
 -- -------------------------------------------------------------------------------------
@@ -407,7 +409,10 @@ select 'T056AD' tabelle, count(*) zeilen from t056ad_bak_20261222
 union all select 'T042WKOM', count(*) from t042wkom_bak_20261222
 union all select 'T337INFP', count(*) from t337infp_bak_20261222;
 
--- Trigger auf den drei Tabellen (setzt einer RECNUM / TELNR?)
+-- Trigger auf den drei Tabellen. Ergebnis 2026-12-22 (alle ENABLED):
+--   T042WKOM: _LVS, _NULLTRIG, _ORAFLEX, _TELNR | T337INFP: _LVS
+--   T056AD: _DATEV, _EOS_PROT_TRIGGER (u.a. LAND), _LVS, _MATCHCODE_TRIGGER, _NULLTRIG, _ORAFLEX, _PLZ_ORT_LISTE,
+--           _PROT_TRIGGER, _T355VERT, UPD_WECO_T056AD -> Code vor dem Schreiben lesen (5c)
 select g.table_name, g.trigger_name, g.status, g.triggering_event, g.trigger_type, g.description
   from user_triggers g
  where g.table_name in ('T056AD', 'T042WKOM', 'T337INFP')
