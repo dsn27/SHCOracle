@@ -3,7 +3,8 @@
 --           E-Rechnungs-Adresse, Leitweg-ID, USt-ID, Steuernummer, ZUGFeRD, Kreditorennummer)
 -- Mandant : BS, NUR MANR = 70 (MEGAHERTZCOM, „MHC“). Im Schema BS liegt auch Betrieb 30, dort sind
 --           dieselben Kundennummern an ANDERE Kunden vergeben -> MANR = 70 nie weglassen!
--- Status  : IN ARBEIT. Schritt 1 ausgeführt 2026-12-22 (nur lesend); ab Schritt 2 noch offen.
+-- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
+--           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 3 offen.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -13,7 +14,8 @@
 --           Eigene Adresse rechnungsversand@megahertzcom.de als E-Rechnungs-Adresse (21 Kunden) ist
 --           gewollt und wird übernommen (Benutzer 2026-12-22).
 --           2. Fassung der Excel (2026-12-22): 24 kaputte Mailadressen und 2 Zellen mit doppelter USt-ID
---           vom Benutzer korrigiert; Rest klären: ADRN 300319, 301021, 301120 (Mail), 302389 (USt-ID).
+--           vom Benutzer korrigiert. Fragliche Restwerte (ADRN 300319, 301021, 301120, 302389)
+--           bleiben laut Benutzer wie in der Excel.
 -- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
 --           - 170 rote Zeilen (nur über ADNR zugeordnet, ROT = 'J'): weglassen? (Vorschlag)
 --           - Ziel-Art der Mail (E-MAIL oder email1) und Ziel der Rechnungsmail (INVOIC / T679ERK)
@@ -105,3 +107,49 @@ select count(*) zeilen, count(distinct x.adrn) versch_adrn
       ,sum(case when upper(trim(t.name)) <> upper(trim(x.name)) then 1 else 0 end) name_abweichend
   from tmp_kd_mhc_20261222 x
   left join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3: Unter welcher Mail-Art stehen die Excel-Adressen heute? (nur lesend, noch nicht ausgeführt)
+-- -------------------------------------------------------------------------------------
+with x as (
+  select trim(t.adrn) adrn, lower(trim(t.mail_asp)) asp, lower(trim(t.mail_rech)) rech, t.idnr
+    from tmp_kd_mhc_20261222 t
+), q as (
+  select trim(w.adrn) adrn
+        ,case when w.persnr = 0 then 'Kunde / ' else 'Ansprechpartner / ' end || w.art quelle
+        ,lower(trim(w.nr)) mail
+    from t042wkom w
+   where w.manr = 70 and w.sart = 'K' and w.nr like '%@%'
+  union all
+  select trim(r.kdnr), 'T679ERK / ' || r.art, lower(trim(r.mail))
+    from t679erk r
+   where r.manr = 70 and r.mail like '%@%'
+)
+select '1 je Quelle' block, q.quelle, count(*) eintraege, count(distinct q.adrn) kunden
+      ,sum(case when q.mail = x.asp  then 1 else 0 end) gleich_mail_asp
+      ,sum(case when q.mail = x.rech then 1 else 0 end) gleich_mail_rech
+      ,sum(case when q.mail = x.asp or q.mail = x.rech then 0 else 1 end) weder_noch
+  from q
+  join x on x.adrn = q.adrn
+ group by q.quelle
+union all
+select '2 Excel', 'MAIL_ASP nirgends in SHCWare', count(*), count(*), null, null, null
+  from x
+ where x.asp is not null
+   and not exists (select 1 from q where q.adrn = x.adrn and q.mail = x.asp)
+union all
+select '2 Excel', 'MAIL_RECH nirgends in SHCWare', count(*), count(*), null, null, null
+  from x
+ where x.rech is not null
+   and not exists (select 1 from q where q.adrn = x.adrn and q.mail = x.rech)
+union all
+select '3 SHCWare', 'Kunden mit E-MAIL und email1 zugleich', count(*), count(*), null, null, null
+  from x
+ where exists (select 1 from q where q.adrn = x.adrn and q.quelle = 'Kunde / E-MAIL')
+   and exists (select 1 from q where q.adrn = x.adrn and q.quelle = 'Kunde / email1')
+union all
+select '4 Import', 'alte Excel-Fassung (Soll 0)', count(*), count(*), null, null, null
+  from x
+ where x.idnr like '%,%'
+ order by 1, 2;
