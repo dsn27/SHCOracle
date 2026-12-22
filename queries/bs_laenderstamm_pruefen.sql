@@ -1,7 +1,7 @@
 -- =====================================================================================
 -- Zweck   : Länderstamm (T065SCH, SART 'LS') prüfen und korrigieren, damit das Land in E-Rechnungen richtig ankommt
 -- Mandant : BS (Länderstamm steht unter BETR 0 und gilt damit für Betrieb 30 UND 70)
--- Status  : Schritte 1-4 abgeschlossen 2026-12-22 (Endkontrolle 193 / 193 / 0, COMMIT bestätigt); Schritt 5 noch nicht ausgeführt.
+-- Status  : abgeschlossen 2026-12-22, Schritte 1-5 ausgeführt (Kontrollen 193 / 193 / 0 und 48 / 48 / 0 / 0 / 38), COMMIT bestätigt.
 --           Später löschen: TMP_LAND_BS30_20261222, T065SCH_BAK_20261222, T056AD_BAK_20261222_30
 -- Logik   : Shc_Utl_Isocodes.fGetIso_Country (Quelltext gelesen 2026-12-22): ISOCODE = V000COUNTRIES.ID -> ISO-Code;
 --           sonst wird ISOCODE selbst genommen, wenn er für die Norm gültig ist; sonst KEIN Land in der Rechnung.
@@ -13,7 +13,7 @@
 --   IN_RECHNUNG = Land, das heute in der E-Rechnung ankommt; SOLL_* = laut TEXT2 (fehlt der Eintrag: laut Kürzel).
 --   Achtung bei fehlenden Kürzeln: ISO_LAND kann ein anderes Land sein (z.B. SL = Sierra Leone, gemeint Slowenien = SI).
 --   Ergebnis 2026-12-22: Betrieb 70: nur noch LT, HR, EE, SL fehlen (je 1 Kunde). A steht inzwischen auf AUT -> erledigt.
---   Übrige 38 Länder: zweistelliger ISOCODE, passt zu TEXT2 -> nicht ändern. Betrieb 30: ca. 180 Kunden und 11 Lieferanten mit
+--   Übrige 38 Länder: zweistelliger ISOCODE, passt zu TEXT2 (in Schritt 5 auf dreistellig umgestellt). Betrieb 30: ca. 180 Kunden und 11 Lieferanten mit
 --   falschem Kürzel in T056AD.LAND (De 68, d 46, 009 9, 0 6, I 6, B 5, Deu, Polen, ...; Groß/Klein zählt) -> Adressen
 --   bereinigen statt Schreibweisen im Länderstamm anzulegen (noch nicht beauftragt).
 -- -------------------------------------------------------------------------------------
