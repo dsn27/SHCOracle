@@ -25,7 +25,7 @@ führt die Abfragen selbst aus und schickt Ergebnisse zurück.
   | `HS` | Herzau und Schmitt (`MANR = 50`) |
   | `SHC` | KBS (ein Betrieb: `MANR = 46`) |
   | `SLDV` | SLDV (`MANR = 60`) |
-  | `BS` | B. Schmitt (zwei Betriebe: `MANR = 30` und `70`; Artikelstamm beider unter 30!) |
+  | `BS` | B. Schmitt (zwei Betriebe: `MANR = 30` und `70`; 70 = „MHC“/MEGAHERTZCOM; Artikelstamm beider unter 30, gleiche Kundennummern = verschiedene Kunden!) |
   | `COCO` | unbekannt (vermutlich alter/Test-Mandant, 2.497 Tabellen) |
 - Ignorieren: `APEX_*`, `ORDS_METADATA` (Oracle APEX), `ANMELDUNG` (1 Login-Tabelle).
 - Tabellen **ohne** Schema-Präfix schreiben, z.B. `t081auk` (nicht `shc.t081auk`) – der Benutzer

@@ -1,0 +1,101 @@
+-- =====================================================================================
+-- Zweck   : Kundenstamm Betrieb 70 aus der Excel „Master_MHC“ pflegen (Mail Ansprechpartner,
+--           E-Rechnungs-Adresse, Leitweg-ID, USt-ID, Steuernummer, ZUGFeRD, Kreditorennummer)
+-- Mandant : BS, NUR MANR = 70 (MEGAHERTZCOM, „MHC“). Im Schema BS liegt auch Betrieb 30, dort sind
+--           dieselben Kundennummern an ANDERE Kunden vergeben -> MANR = 70 nie weglassen!
+-- Status  : IN ARBEIT. Schritt 1 ausgeführt 2026-12-22 (nur lesend); ab Schritt 2 noch offen.
+--
+-- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
+-- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
+--           fehlen teilweise in SHCWare -> gegen die DB vergleichen, nicht nur Markiertes übernehmen.
+-- Offen   : - '.' und leere Zellen: SHCWare-Wert unverändert lassen? (Vorschlag, nicht bestätigt)
+--           - 170 rote Zeilen (nur über ADNR zugeordnet, ROT = 'J'): weglassen? (Vorschlag)
+--           - Ziel-Art der Mail (E-MAIL oder email1) und Ziel der Rechnungsmail (INVOIC / T679ERK)
+-- =====================================================================================
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 1: Ist-Zustand (Kunden, T056AD-Felder, Mail-Arten, Zusatzinfos, E-Rechnung)
+-- -------------------------------------------------------------------------------------
+with k as (
+  select a.manr, a.adrn, a.fr3, trim(a.idnr) idnr, trim(a.refnr) refnr,
+         trim(a.leitwegid) leitwegid, trim(a.kuli) kuli
+    from t056ad a
+   where a.manr = 70 and a.sart = 'K'
+), f as (
+            select manr, adrn, 'IDNR'      feld, idnr      wert from k
+  union all select manr, adrn, 'REFNR'     feld, refnr     wert from k
+  union all select manr, adrn, 'LEITWEGID' feld, leitwegid wert from k
+  union all select manr, adrn, 'KULI'      feld, kuli      wert from k
+), e as (
+  select manr, '1 Kunden' bereich,
+         case when fr3 = 1 then 'inaktiv' else 'aktiv' end merkmal,
+         count(*) anzahl, min(adrn) bsp_von, max(adrn) bsp_bis
+    from k
+   group by manr, case when fr3 = 1 then 'inaktiv' else 'aktiv' end
+  union all
+  select manr, '2 T056AD',
+         feld || case when wert is null then ': leer' when wert = '.' then ': Punkt' else ': gefuellt' end,
+         count(*), min(wert), max(wert)
+    from f
+   group by manr,
+         feld || case when wert is null then ': leer' when wert = '.' then ': Punkt' else ': gefuellt' end
+  union all
+  select w.manr, '3 T042WKOM Mail',
+         w.art || ' / Folge ' || w.folge || ' / Kz ' || w.telkz
+               || case when w.persnr = 0 then ' / Kunde' else ' / Ansprechpartner' end,
+         count(*), min(w.nr), max(w.nr)
+    from t042wkom w
+   where w.manr = 70 and w.sart = 'K' and w.nr like '%@%'
+   group by w.manr,
+         w.art || ' / Folge ' || w.folge || ' / Kz ' || w.telkz
+               || case when w.persnr = 0 then ' / Kunde' else ' / Ansprechpartner' end
+  union all
+  select u.manr, '4 T337INFP', u.infokz || ' = ' || i.label,
+         count(*), substr(min(u.inhalt1), 1, 60), substr(max(u.inhalt1), 1, 60)
+    from t337infp u
+    left join t335info i on i.sart = u.sart and i.infokz = u.infokz
+   where u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K'
+   group by u.manr, u.infokz || ' = ' || i.label
+  union all
+  select r.manr, '5 T679ERK', 'Art ' || r.art,
+         count(*), substr(min(r.mail), 1, 60), substr(max(r.mail), 1, 60)
+    from t679erk r
+   where r.manr = 70
+   group by r.manr, 'Art ' || r.art
+)
+select user schema_name, e.*
+  from e
+ order by e.bereich, e.manr, e.merkmal;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 2: Hilfstabelle; Importdatei (alle Zellen Text) A2:L2767 per Strg+V ins Grid
+--   MARKIERT = Felder mit Kommentar „Vorher: …“ in der Excel, ROT = 'J' = nur über ADNR zugeordnet
+-- -------------------------------------------------------------------------------------
+create table tmp_kd_mhc_20261222 (
+   adrn       varchar2(8)
+  ,name       varchar2(100)
+  ,land       varchar2(5)
+  ,mail_asp   varchar2(100)
+  ,mail_rech  varchar2(100)
+  ,leitwegid  varchar2(30)
+  ,idnr       varchar2(40)
+  ,refnr      varchar2(26)
+  ,zugferd    varchar2(1)
+  ,kreditor   varchar2(20)
+  ,markiert   varchar2(100)
+  ,rot        varchar2(1)
+);
+
+select t.*, t.rowid from tmp_kd_mhc_20261222 t;
+
+-- Kontrolle: 2766 / 2766 / 2431 / 2447 / 140 / 723 / 170
+select count(*) zeilen, count(distinct x.adrn) versch_adrn
+      ,count(x.mail_asp) mail_asp, count(x.mail_rech) mail_rech
+      ,count(x.kreditor) kreditor, count(x.markiert) markiert
+      ,sum(case when x.rot = 'J' then 1 else 0 end) rot
+      ,sum(case when t.adrn is null then 1 else 0 end) nicht_in_shcware
+      ,sum(case when upper(trim(t.name)) <> upper(trim(x.name)) then 1 else 0 end) name_abweichend
+  from tmp_kd_mhc_20261222 x
+  left join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn;

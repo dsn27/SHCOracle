@@ -88,6 +88,16 @@ je Mandant ein Schema.
 - **`T056AD` EDI-/Lieferantenfelder:** `ILN_RECHNUNG`, `ILN_LIEFERANT` (VARCHAR2(23), ILN 13-stellig),
   `KULI` (eigene Kundennr. beim Lieferanten), `VERB` (Verbandsnummer). Leere Werte sind bei MANR 46
   überwiegend NULL (~8.000–8.500 je Spalte), nur ~670 je Spalte `' '` → beim Löschen NULL setzen.
+- **`BS` Betrieb 70 („MHC“, MEGAHERTZCOM) – Kundenstamm** (Ist-Zustand geprüft 2026-12-22): 2.768 Kunden
+  (9 inaktiv). **Betrieb 30 vergibt dieselben Kundennummern an andere Kunden** (4 von 5 Stichproben)
+  → `MANR = 70` immer filtern. Abweichungen zur KBS (`SHC`):
+  - ZUGFeRD: `T337INFP` `INFOKZ = 'ZUG'` mit **`J`/`N`** (KBS: `S13` mit `1`/`0`).
+  - Mail am Kunden (`T042WKOM`, `PERSNR = 0`): zwei Arten nebeneinander, `E-MAIL` (422, `TELKZ` `E`) und `email1`
+    (765, `TELKZ` leer), beide `FOLGE` 6. Ansprechpartner: `e-Mail`, `FOLGE` 0.
+  - Rechnungsmail: `INVOIC` (Großschreibung, KBS: `Invoic`), `FOLGE` 13, erst 10 Einträge; `T679ERK` 21 × `XR`, 1 × `M`.
+  - `IDNR`, `REFNR`, `LEITWEGID`, `KULI` enthalten vereinzelt `.` als Platzhalter und `IDNR` auch Werte mit
+    führendem Tabulator (`trim()` entfernt ihn nicht).
+  Laufender Excel-Abgleich: `queries/bs70_kunden_excel_abgleich.sql`.
 - **Stammdaten aus Excel aktualisieren:** bewährter Ablauf in `queries/t056ad_excel_abgleich_kunden.sql`
   (Hilfstabelle `TMP_…` → Vorschau → Sicherung `<TABELLE>_BAK_YYYYMMDD` → UPDATE/MERGE ohne
   AutoCommit → Prüfung → COMMIT). Excel-Spalten mit ILN/Nummern vorher als Text formatieren.

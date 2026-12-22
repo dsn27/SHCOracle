@@ -6,6 +6,7 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 |---|---|---|
 | `t056ad_excel_abgleich_kunden.sql` | Kundenstamm (ILN, KULI, VERB, LNR) aus Excel-Liste aktualisieren | DML |
 | `t042wkom_invoic_excel_abgleich.sql` | Kundenstamm (Name2–4, KULI, Rechnungsmail `Invoic`, ZUGFeRD, LNR) aus Excel-Liste pflegen, KommKz `Lager`, KBS | DML |
+| `bs70_kunden_excel_abgleich.sql` | Kundenstamm Betrieb 70 (BS, „MHC“) aus Excel pflegen: Mail, USt-ID, Steuernr., Leitweg-ID, ZUGFeRD – **in Arbeit** | DML |
 | `t337infp_zugferd_je_branche.sql` | ZUGFeRD-Kennzeichen (`T337INFP` `S13`) für alle Kunden einer Branche setzen, KBS | DML |
 | `kbs_bestandsdatei_lager72.sql` | Bestandsdatei Lager 72 (KBS) | SELECT |
 | `kbs_kundenliste_vertriebsmerkmale.sql` | Kunden eines Vertreters mit Vertriebsmerkmalen (T337INFP), KBS | SELECT |
