@@ -253,6 +253,24 @@ select v.land_alt, v.land_neu
          ,case when l.schl is null then 'NEIN' else 'ja' end, l.isocode, l.landname
  order by 3 desc, 4 desc;
 
+-- 5a) Länderstamm ansehen (alle Einträge, je Betrieb)
+select s.betr, s.schl, s.isocode, s.text1, s.text2, s.text3, s.text4
+  from t065sch s
+ where s.sart = 'LS'
+ order by s.schl, s.betr;
+
+-- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung, und was passiert mit '.' in USt-ID/Leitweg-ID? (Quelltext)
+--   Ergebnis 2026-12-22: ZUGFeRD/XRechnung baut SHC_RAMAIL. Land über Shc_Utl_Isocodes.fGetIso_Country(... ALPHA_2),
+--   USt-ID ungefiltert gelesen aus T653ZRAK.USTIDNR56, Leitweg-ID aus T056AD.LEITWEGID (BuyerReference). Details: 5c.
+select s.name, s.type, s.line, trim(s.text) text
+  from all_source s
+ where s.owner = user
+   and s.name in (select z.name from all_source z
+                   where z.owner = user
+                     and regexp_like(z.text, 'zugferd|xrechnung|countryid', 'i'))
+   and (   regexp_like(s.text, 'isocode|countryid|idnr|leitweg', 'i')
+        or (s.text like '%''LS''%' and regexp_like(s.text, 'sart|t065', 'i')))
+ order by s.name, s.type, s.line;
 
 -- 5c) Quelltext: Umwandlung des Landes und Ausgabe der USt-ID (noch nicht ausgeführt)
 select s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
@@ -325,24 +343,6 @@ select w.feld
    and (w.neu is null or w.alt <> w.neu)
  order by 1, 2, 3;
 
--- 5a) Länderstamm ansehen (alle Einträge, je Betrieb)
-select s.betr, s.schl, s.isocode, s.text1, s.text2, s.text3, s.text4
-  from t065sch s
- where s.sart = 'LS'
- order by s.schl, s.betr;
-
--- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung, und was passiert mit '.' in USt-ID/Leitweg-ID? (Quelltext)
---   Ergebnis 2026-12-22: ZUGFeRD/XRechnung baut SHC_RAMAIL. Land über Shc_Utl_Isocodes.fGetIso_Country(... ALPHA_2),
---   USt-ID ungefiltert gelesen aus T653ZRAK.USTIDNR56, Leitweg-ID aus T056AD.LEITWEGID (BuyerReference). Details: 5c.
-select s.name, s.type, s.line, trim(s.text) text
-  from all_source s
- where s.owner = user
-   and s.name in (select z.name from all_source z
-                   where z.owner = user
-                     and regexp_like(z.text, 'zugferd|xrechnung|countryid', 'i'))
-   and (   regexp_like(s.text, 'isocode|countryid|idnr|leitweg', 'i')
-        or (s.text like '%''LS''%' and regexp_like(s.text, 'sart|t065', 'i')))
- order by s.name, s.type, s.line;
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 7: Hilfstabelle nach den Regeln des Benutzers anpassen (ausgeführt 2026-12-22, Kontrolle wie erwartet)
