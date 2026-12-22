@@ -12,6 +12,8 @@
 --           Vorschau: Fälle, in denen '.' einen gefüllten SHCWare-Wert ersetzen würde, einzeln vorlegen.
 --           Eigene Adresse rechnungsversand@megahertzcom.de als E-Rechnungs-Adresse (21 Kunden) ist
 --           gewollt und wird übernommen (Benutzer 2026-12-22).
+--           2. Fassung der Excel (2026-12-22): 24 kaputte Mailadressen und 2 Zellen mit doppelter USt-ID
+--           vom Benutzer korrigiert; Rest klären: ADRN 300319, 301021, 301120 (Mail), 302389 (USt-ID).
 -- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
 --           - 170 rote Zeilen (nur über ADNR zugeordnet, ROT = 'J'): weglassen? (Vorschlag)
 --           - Ziel-Art der Mail (E-MAIL oder email1) und Ziel der Rechnungsmail (INVOIC / T679ERK)
