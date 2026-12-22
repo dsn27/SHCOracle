@@ -252,7 +252,12 @@ select v.land_alt, v.land_neu
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 6: Details alt -> neu, wo SHCWare schon einen Wert hat (ohne Land; noch nicht ausgeführt)
+-- Schritt 6: Details alt -> neu, wo SHCWare schon einen Wert hat (ohne Land)
+--   Ergebnis 2026-12-22 (405 Zeilen): IDNR 249 x nur Schreibweise, 36 anderer Wert, 4 Punkt statt Wert (alte Werte
+--   ungültig, ok); REFNR 17 anderer Wert, 13 Punkt statt Wert; email1 74, INVOIC 3, KULI 3.
+--   Vorschlag, DB-Wert behalten (noch nicht bestätigt):
+--   - REFNR echte Steuernummer statt '.': 300291, 300359, 300435, 300456, 300488, 300534
+--   - führende Nullen in Excel verloren: REFNR 302429, 302768, 302899, 303624; KULI 301101
 -- -------------------------------------------------------------------------------------
 with mail as (
   select w.adrn, upper(w.art) art, max(trim(w.nr)) nr
@@ -305,13 +310,13 @@ select s.betr, s.schl, s.isocode, s.text1, s.text2, s.text3, s.text4
  where s.sart = 'LS'
  order by s.schl, s.betr;
 
--- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung? (Quelltext, noch nicht ausgeführt)
+-- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung, und was passiert mit '.' in USt-ID/Leitweg-ID? (Quelltext, noch nicht ausgeführt)
 select s.name, s.type, s.line, trim(s.text) text
   from all_source s
  where s.owner = user
    and s.name in (select z.name from all_source z
                    where z.owner = user
                      and regexp_like(z.text, 'zugferd|xrechnung|countryid', 'i'))
-   and (   regexp_like(s.text, 'isocode|countryid', 'i')
+   and (   regexp_like(s.text, 'isocode|countryid|idnr|leitweg', 'i')
         or (s.text like '%''LS''%' and regexp_like(s.text, 'sart|t065', 'i')))
  order by s.name, s.type, s.line;
