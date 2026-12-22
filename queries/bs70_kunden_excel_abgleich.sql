@@ -3,10 +3,8 @@
 --           E-Rechnungs-Adresse, Leitweg-ID, USt-ID, Steuernummer, ZUGFeRD, Kreditorennummer)
 -- Mandant : BS, NUR MANR = 70 (MEGAHERTZCOM, „MHC“). Im Schema BS liegt auch Betrieb 30, dort sind
 --           dieselben Kundennummern an ANDERE Kunden vergeben -> MANR = 70 nie weglassen!
--- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
---           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 4-7 (Vorschau, Prüfungen,
---           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; Sicherung (8) angelegt;
---           5c gelesen; Schritt 9 (T056AD) ausgeführt; offen: Schritt 10.
+-- Status  : Schritte 1-10 ausgeführt 2026-12-22, Kontrollen wie erwartet (T056AD 2766 ohne Abweichung; email1 2431,
+--           INVOIC 2447, ZUG 2766 gleich). COMMIT und 9a/9b vom Benutzer noch nicht bestätigt -> Schritt 11.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -473,7 +471,7 @@ select count(*) kunden
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 10: Mailadressen (email1, INVOIC mit KommKz E) und ZUGFeRD schreiben (noch nicht ausgeführt)
+-- Schritt 10: Mailadressen (email1, INVOIC mit KommKz E) und ZUGFeRD schreiben (ausgeführt 2026-12-22)
 -- -------------------------------------------------------------------------------------
 -- 10a) Vorprüfung (erwartet: K / email1 / 6 / 1108 / 1108 und K / INVOIC / 13 / 10 / 10)
 select w.kenn, w.art, w.folge, count(*) zeilen, count(distinct w.adrn) kunden
@@ -562,3 +560,22 @@ select e.art, count(e.wert) soll
   left join m on m.adrn = e.adrn and m.art = e.art
  group by e.art
  order by e.art;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 11: Endkontrolle in einem NEUEN SQL-Fenster (eigene Sitzung = sieht nur bestätigte Daten)
+--   erwartet: USTID_PUNKT 0-2 (mit 9a), LAND_D mind. 2639, LAND_NICHT_IM_STAMM 0 (mit 9b), INVOIC 2448, ZUGFERD 2767
+--   Danach: TMP_KD_MHC_20261222 löschen, Sicherungen (*_BAK_20261222) einige Wochen behalten.
+-- -------------------------------------------------------------------------------------
+select (select count(*) from t056ad t
+         where t.manr = 70 and t.sart = 'K' and trim(t.idnr) = '.')                     ustid_punkt
+      ,(select count(*) from t056ad t
+         where t.manr = 70 and t.sart = 'K' and trim(t.land) = 'D')                     land_d
+      ,(select count(*) from t056ad t
+         where t.manr = 70 and t.sart = 'K'
+           and trim(t.land) in ('B', 'US', 'UK', 'TU', 'FI', 'SE', 'I', 'DK'))          land_nicht_im_stamm
+      ,(select count(*) from t042wkom w
+         where w.manr = 70 and w.sart = 'K' and w.persnr = 0 and w.art = 'INVOIC')      invoic
+      ,(select count(*) from t337infp u
+         where u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG')  zugferd
+  from dual;

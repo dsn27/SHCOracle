@@ -109,7 +109,7 @@ je Mandant ein Schema.
     wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben. Änderungen werden in `T310CP1`/`T310CP3`
     protokolliert (nicht für `LEITWEGID`). `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`;
     bei `TELKZ = 'E'` keine Telefonumwandlung.
-  Laufender Excel-Abgleich: `queries/bs70_kunden_excel_abgleich.sql`.
+  Excel-Abgleich 2026-12-22 (2.766 Kunden; Zahlen oben = Stand davor): `queries/bs70_kunden_excel_abgleich.sql`.
 - **Stammdaten aus Excel aktualisieren:** bewährter Ablauf in `queries/t056ad_excel_abgleich_kunden.sql`
   (Hilfstabelle `TMP_…` → Vorschau → Sicherung `<TABELLE>_BAK_YYYYMMDD` → UPDATE/MERGE ohne
   AutoCommit → Prüfung → COMMIT). Excel-Spalten mit ILN/Nummern vorher als Text formatieren.
