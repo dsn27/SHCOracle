@@ -3,8 +3,8 @@
 --           E-Rechnungs-Adresse, Leitweg-ID, USt-ID, Steuernummer, ZUGFeRD, Kreditorennummer)
 -- Mandant : BS, NUR MANR = 70 (MEGAHERTZCOM, „MHC“). Im Schema BS liegt auch Betrieb 30, dort sind
 --           dieselben Kundennummern an ANDERE Kunden vergeben -> MANR = 70 nie weglassen!
--- Status  : Schritte 1-10 ausgeführt 2026-12-22, Kontrollen wie erwartet (T056AD 2766 ohne Abweichung; email1 2431,
---           INVOIC 2447, ZUG 2766 gleich). COMMIT und 9a/9b vom Benutzer noch nicht bestätigt -> Schritt 11.
+-- Status  : abgeschlossen 2026-12-22, Schritte 1-11 inkl. 9a/9b ausgeführt und bestätigt (Endkontrolle Schritt 11).
+--           Rest: Testrechnung (E-Rechnung), Hilfstabelle TMP_KD_MHC_20261222 und Sicherungen *_BAK_20261222 später löschen.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -418,8 +418,7 @@ select g.table_name, g.trigger_name, g.status, g.triggering_event, g.trigger_typ
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 9: Kundenstamm T056AD schreiben (ausgeführt 2026-12-22, Kontrolle 2766 / alles 0; commit und ob 9a/9b
---   mit ausgeführt wurden, noch nicht bestätigt)
+-- Schritt 9: Kundenstamm T056AD schreiben (inkl. 9a/9b ausgeführt 2026-12-22, Kontrolle 2766 / alles 0)
 --   Ein einziges UPDATE für alle Felder: Trigger (Protokoll, DATEV, LVS) laufen je Zeile nur einmal.
 --   IDNR leer in der Hilfstabelle = Feld leeren (' '); leere Kreditorennummer = SHCWare-Wert behalten.
 -- -------------------------------------------------------------------------------------
@@ -565,6 +564,7 @@ select e.art, count(e.wert) soll
 -- -------------------------------------------------------------------------------------
 -- Schritt 11: Endkontrolle in einem NEUEN SQL-Fenster (eigene Sitzung = sieht nur bestätigte Daten)
 --   erwartet: USTID_PUNKT 0-2 (mit 9a), LAND_D mind. 2639, LAND_NICHT_IM_STAMM 0 (mit 9b), INVOIC 2448, ZUGFERD 2767
+--   Ergebnis 2026-12-22: 0 / 2639 / 0 / 2448 / 2767 -> wie erwartet
 --   Danach: TMP_KD_MHC_20261222 löschen, Sicherungen (*_BAK_20261222) einige Wochen behalten.
 -- -------------------------------------------------------------------------------------
 select (select count(*) from t056ad t
