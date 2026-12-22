@@ -254,6 +254,24 @@ select v.land_alt, v.land_neu
  order by 3 desc, 4 desc;
 
 
+-- 5c) Quelltext: Umwandlung des Landes und Ausgabe der USt-ID (noch nicht ausgeführt)
+select s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
+  from all_source s
+ where s.owner = user
+   and s.type = 'PACKAGE BODY'
+   and (   (s.name = 'SHC_UTL_ISOCODES'
+            and exists (select 1 from all_source z
+                         where z.owner = s.owner and z.name = s.name and z.type = s.type
+                           and regexp_like(z.text, 'function +fGetIso_Country', 'i')
+                           and s.line between z.line - 5 and z.line + 120))
+        or (s.name = 'SHC_RAMAIL'
+            and exists (select 1 from all_source z
+                         where z.owner = s.owner and z.name = s.name and z.type = s.type
+                           and regexp_like(z.text, 'STR_VA_Id|TaxRegistration', 'i')
+                           and s.line between z.line - 8 and z.line + 8)))
+ order by s.name, s.line;
+
+
 -- -------------------------------------------------------------------------------------
 -- Schritt 6: Details alt -> neu, wo SHCWare schon einen Wert hat (ohne Land)
 --   Ergebnis 2026-12-22 (405 Zeilen): IDNR 249 x nur Schreibweise, 36 anderer Wert, 4 Punkt statt Wert (alte Werte
@@ -313,7 +331,9 @@ select s.betr, s.schl, s.isocode, s.text1, s.text2, s.text3, s.text4
  where s.sart = 'LS'
  order by s.schl, s.betr;
 
--- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung, und was passiert mit '.' in USt-ID/Leitweg-ID? (Quelltext, noch nicht ausgeführt)
+-- 5b) Welche Spalte des Länderstamms nutzt die E-Rechnung, und was passiert mit '.' in USt-ID/Leitweg-ID? (Quelltext)
+--   Ergebnis 2026-12-22: ZUGFeRD/XRechnung baut SHC_RAMAIL. Land über Shc_Utl_Isocodes.fGetIso_Country(... ALPHA_2),
+--   USt-ID ungefiltert gelesen aus T653ZRAK.USTIDNR56, Leitweg-ID aus T056AD.LEITWEGID (BuyerReference). Details: 5c.
 select s.name, s.type, s.line, trim(s.text) text
   from all_source s
  where s.owner = user
