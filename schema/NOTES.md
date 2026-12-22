@@ -703,7 +703,7 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
 ### Zweite Bereinigung der MAN-Chargen (2026-12-22)
 - Kunde wollte vor der Entscheidung zur Ursache erneut aufräumen. 6 neue MAN-Chargen seit 23.11.2026 (3.491,80 kg,
   Lager 66), zu jeder ist die zugehörige Rechnung gebucht. Ausgebucht wie am 25.11. (Artikel = Chargensumme,
-  netto −3.321,40 kg); alle Prüfwerte ok, **COMMIT durch Benutzer noch zu bestätigen**.
+  netto −3.321,40 kg); alle Prüfwerte ok, COMMIT durch Benutzer am 2026-12-22.
   Details im Kopf von `queries/hs_blechchargen_man_ausbuchen.sql`.
 - Die Ursache besteht weiter → bis `LAGERFORTSONDER` o.ä. umgesetzt ist, entstehen neue MAN-Chargen.
 
