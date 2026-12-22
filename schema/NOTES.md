@@ -103,8 +103,8 @@ je Mandant ein Schema.
   - **E-Rechnung (Quelltext gelesen 2026-12-22, `SHC_RAMAIL` / `SHC_UTL_ISOCODES`):** USt-ID des Käufers wird ausgegeben,
     sobald das Feld nicht leer ist – ein `.` landet also als USt-ID in der ZUGFeRD-/XRechnung-Datei. Land:
     `fGetIso_Country` sucht `T056AD.LAND` in `T065SCH` (`LS`); `ISOCODE` = `V000COUNTRIES.ID` (z.B. `DEU` → `DE`) oder ein
-    gültiger zweistelliger Code. Fehlt das Kürzel im Stamm oder ist `ISOCODE` ungültig, wird kein Land ausgegeben
-    ; der Vergleich mit `SCHL` unterscheidet Groß/Klein (`De` ≠ `DE`). `TEXT2` wird dafür nicht benutzt.
+    gültiger zweistelliger Code. Fehlt das Kürzel im Stamm oder ist `ISOCODE` ungültig, wird kein Land ausgegeben;
+    der Vergleich mit `SCHL` unterscheidet Groß/Klein (`De` ≠ `DE`). `TEXT2` wird dafür nicht benutzt.
   - **Trigger:** jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung) → nur
     wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben. Änderungen werden in `T310CP1`/`T310CP3`
     protokolliert (nicht für `LEITWEGID`). `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`;

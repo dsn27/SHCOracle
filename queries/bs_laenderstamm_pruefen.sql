@@ -81,6 +81,9 @@ select (select count(*) from t065sch s
          where g.trigger_name = 'T065SCH_ORAFLEX' and g.status = 'ENABLED')    trigger_recnum
   from dual;
 
+--     Ergebnis 2026-12-22: 42 / 2 / 0 / 1. Die 2 Varianten sind fachlich gleich: 34 Länder ZAHL2/3 = 0 und DATUM1-3 = 03.11.2003,
+--     8 später angelegte (u.a. PL) dort leer; SCHALT1-4, TEXT3, FREI überall leer -> Kopie von PL ist in Ordnung.
+
 -- 2b) Sicherung (42 Zeilen)
 create table t065sch_bak_20261222 as
 select * from t065sch where sart = 'LS';
