@@ -714,6 +714,8 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
 - Code, Fragen an SHC und Testplan: `shc-aenderungen/SHC043_HERZAU_UK_ohne_Lagerfuehrung.md` (Entwurf, nicht getestet).
 - Offen vor dem Einbau: die vier Fragen an SHC im Entwurf (Positionsstatus, Einstandspreis/Rohertrag, Statistik, Release)
   und Abgleich des Entwurfs mit dem dann aktuellen Stand von `SHC043`.
+- **Kein Testsystem** (gilt für alle Mandanten auf dem Server) → Einbau selbst und direkt im Echtbetrieb, zuerst eng
+  eingegrenzt; SHC wird informiert, sobald die Lösung läuft. Ablauf im Entwurf, Abschnitt „Einbau ohne Testsystem“.
 - Wirkt nur für neu übernommene Aufträge; offene `LM`-Aufträge laufen nach altem Muster aus. Danach die bis dahin
   entstandenen MAN-Chargen ein letztes Mal ausbuchen (`queries/hs_blechchargen_man_ausbuchen.sql`).
 - Bis dahin: Kunde soll keine MAN-Chargen mehr anlegen.

@@ -89,6 +89,23 @@ Hinweise zum Code:
 3. Statistik (`T096STAT`): Werden Menge und kg der Blechposition ohne Lagerführung weiter fortgeschrieben?
 4. Wird die Änderung in den Release-Stand von `SHC043` übernommen?
 
+## Einbau ohne Testsystem (Vorgabe 2026-12-22)
+
+Es gibt auf dem Server kein Testsystem (HS und übrige Mandanten); der Einbau erfolgt selbst und direkt im Echtbetrieb.
+SHC wird informiert, sobald die Lösung läuft. Vorschlag für den Ablauf (vor der Umsetzung abstimmen):
+
+1. Fragen 1–3 oben vorab klären, soweit möglich: Quelltext `SHC_AB001` lesen, lesende Abfragen auf vorhandene
+   Positionen mit `NEGA = '2'` (Einstandspreis, `T096STAT`).
+2. Aktuellen Quelltext von `SHC043` (Spec und Body) exportieren und als Rückweg aufbewahren; Entwurf damit abgleichen.
+3. Bedingung zunächst eng fassen (z.B. nur ein Testkunde) → alle anderen Aufträge laufen unverändert.
+   Genaue Bedingung erst mit dem aktuellen Quelltext festlegen.
+4. Außerhalb der Arbeitszeit einspielen, wenn kein LogiCAL-Import läuft (Neukompilieren kann laufende Sitzungen
+   stören). Danach ungültige Objekte prüfen (`USER_OBJECTS.STATUS = 'INVALID'`, vorher/nachher vergleichen).
+5. Einen Auftrag nach dem Testplan bis zur Rechnung durchspielen, dann erst die Einschränkung entfernen.
+6. Bei Problemen: gesicherten Quelltext wieder einspielen. Bereits angelegte Aufträge behalten `NEGA = '2'`.
+7. Bis SHC die Änderung übernimmt: nach jedem SHC-Update prüfen, ob sie noch in `SHC043` enthalten ist
+   (`ALL_SOURCE`, Suche nach `lNega_UK`).
+
 ## Test
 
 1. In LogiCAL einen Auftrag mit einer Blechposition (Material aus Lager 66), einer Anarbeitung und einer
