@@ -159,7 +159,11 @@ select '4 Import', 'alte Excel-Fassung (Soll 0)', count(*), count(*), null, null
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 4: Vorschau je Feld (nur lesend, noch nicht ausgeführt; nach der Änderung wiederholen)
+-- Schritt 4: Vorschau je Feld (nur lesend; nach der Änderung wiederholen)
+--   Ergebnis 2026-12-22 (neu / geändert): email1 1666/74, INVOIC 2438/3, LEITWEGID 2744/0 (2735 Punkte),
+--   IDNR 2034/289 (1516 Punkte neu, 4 Punkt statt Wert), REFNR 2562/30 (2431/13), ZUG 2762/0, KULI 124/3,
+--   LAND 2472/146; KommKz <> E: email1 1108, INVOIC 1. Rund 340 email1-Zeilen gibt es schon mit leerer NR
+--   -> beim Schreiben UPDATE statt INSERT (sonst doppelte Einträge bzw. PK-Fehler).
 -- -------------------------------------------------------------------------------------
 with mail as (
   select w.adrn, upper(w.art) art, max(trim(w.nr)) nr
@@ -238,3 +242,52 @@ select v.land_alt, v.land_neu
          ,case when v.land_alt = v.land_neu then 'gleich' else 'wird geaendert' end
          ,case when l.schl is null then 'NEIN' else 'ja' end, l.isocode, l.landname
  order by 3 desc, 4 desc;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 6: Details alt -> neu, wo SHCWare schon einen Wert hat (ohne Land; noch nicht ausgeführt)
+-- -------------------------------------------------------------------------------------
+with mail as (
+  select w.adrn, upper(w.art) art, max(trim(w.nr)) nr
+    from t042wkom w
+   where w.manr = 70 and w.sart = 'K' and w.persnr = 0
+     and upper(w.art) in ('EMAIL1', 'INVOIC')
+   group by w.adrn, upper(w.art)
+), v as (
+  select x.adrn, t.name
+        ,trim(x.mail_asp)  x_asp,  m1.nr         d_asp
+        ,trim(x.mail_rech) x_rech, m2.nr         d_rech
+        ,trim(x.idnr)      x_idnr, trim(t.idnr)  d_idnr
+        ,trim(x.refnr)     x_ref,  trim(t.refnr) d_ref
+        ,trim(x.kreditor)  x_kuli, trim(t.kuli)  d_kuli
+    from tmp_kd_mhc_20261222 x
+    join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
+    left join mail m1 on m1.adrn = t.adrn and m1.art = 'EMAIL1'
+    left join mail m2 on m2.adrn = t.adrn and m2.art = 'INVOIC'
+), w as (
+            select '1 email1' feld, adrn, name, d_asp alt, x_asp neu
+                  ,regexp_replace(lower(d_asp), '[[:space:]]', '')  alt_n
+                  ,regexp_replace(lower(x_asp), '[[:space:]]', '')  neu_n from v
+  union all select '2 INVOIC', adrn, name, d_rech, x_rech
+                  ,regexp_replace(lower(d_rech), '[[:space:]]', '')
+                  ,regexp_replace(lower(x_rech), '[[:space:]]', '') from v
+  union all select '4 IDNR', adrn, name, d_idnr, x_idnr
+                  ,regexp_replace(upper(d_idnr), '[^A-Z0-9]', '')
+                  ,regexp_replace(upper(x_idnr), '[^A-Z0-9]', '') from v
+  union all select '5 REFNR', adrn, name, d_ref, x_ref
+                  ,regexp_replace(upper(d_ref), '[^A-Z0-9]', '')
+                  ,regexp_replace(upper(x_ref), '[^A-Z0-9]', '') from v
+  union all select '7 KULI', adrn, name, d_kuli, x_kuli
+                  ,regexp_replace(upper(d_kuli), '[^A-Z0-9]', '')
+                  ,regexp_replace(upper(x_kuli), '[^A-Z0-9]', '') from v
+)
+select w.feld
+      ,case when w.neu is null    then '4 Excel leer, bleibt'
+            when w.neu = '.'      then '1 Punkt ersetzt Wert'
+            when w.alt_n = w.neu_n then '3 nur Schreibweise'
+            else '2 anderer Wert' end art
+      ,w.adrn, w.name, w.alt, w.neu
+  from w
+ where w.alt is not null
+   and (w.neu is null or w.alt <> w.neu)
+ order by 1, 2, 3;
