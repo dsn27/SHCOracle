@@ -1,7 +1,7 @@
 -- =====================================================================================
 -- Zweck   : Länderstamm (T065SCH, SART 'LS') prüfen und korrigieren, damit das Land in E-Rechnungen richtig ankommt
 -- Mandant : BS (Länderstamm steht unter BETR 0 und gilt damit für Betrieb 30 UND 70)
--- Status  : in Arbeit seit 2026-12-22; Schritt 1 noch nicht ausgeführt
+-- Status  : in Arbeit seit 2026-12-22; Schritt 1 ausgeführt, Schritt 2 (fehlende Länder anlegen) noch nicht
 -- Logik   : Shc_Utl_Isocodes.fGetIso_Country (Quelltext gelesen 2026-12-22): ISOCODE = V000COUNTRIES.ID -> ISO-Code;
 --           sonst wird ISOCODE selbst genommen, wenn er für die Norm gültig ist; sonst KEIN Land in der Rechnung.
 -- =====================================================================================
@@ -11,6 +11,10 @@
 -- Schritt 1: Alle Länder im Stamm und alle benutzten Kürzel gegen die ISO-Tabelle prüfen (nur lesend)
 --   IN_RECHNUNG = Land, das heute in der E-Rechnung ankommt; SOLL_* = laut TEXT2 (fehlt der Eintrag: laut Kürzel).
 --   Achtung bei fehlenden Kürzeln: ISO_LAND kann ein anderes Land sein (z.B. SL = Sierra Leone, gemeint Slowenien = SI).
+--   Ergebnis 2026-12-22: Betrieb 70: nur noch LT, HR, EE, SL fehlen (je 1 Kunde). A steht inzwischen auf AUT -> erledigt.
+--   Übrige 38 Länder: zweistelliger ISOCODE, passt zu TEXT2 -> nicht ändern. Betrieb 30: ca. 180 Kunden und 11 Lieferanten mit
+--   falschem Kürzel in T056AD.LAND (De 68, d 46, 009 9, 0 6, I 6, B 5, Deu, Polen, ...; Groß/Klein zählt) -> Adressen
+--   bereinigen statt Schreibweisen im Länderstamm anzulegen (noch nicht beauftragt).
 -- -------------------------------------------------------------------------------------
 with u as (
   select trim(a.land) land
@@ -55,3 +59,55 @@ select case when z.schl is null                               then '1 FEHLT im L
       ,z.kunden_70, z.kunden_30, z.lieferanten, z.anschriften
   from z
  order by 1, z.code, z.betr;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 2: Fehlende Länder anlegen (AutoCommit AUS)
+-- -------------------------------------------------------------------------------------
+-- 2a) Vorprüfung: LAENDER 42, VARIANTEN 1, SCHON_DA 0, TRIGGER_RECNUM 1 -> sonst stoppen
+select (select count(*) from t065sch s
+         where s.sart = 'LS')                                                  laender
+      ,(select count(distinct s.zahl1 || '|' || s.zahl2 || '|' || s.zahl3 || '|' ||
+                              trim(s.schalt1) || '|' || trim(s.schalt2) || '|' ||
+                              trim(s.schalt3) || '|' || trim(s.schalt4) || '|' ||
+                              s.datum1 || '|' || s.datum2 || '|' || s.datum3 || '|' ||
+                              trim(s.text3) || '|' || trim(s.frei))
+          from t065sch s
+         where s.sart = 'LS')                                                  varianten
+      ,(select count(*) from t065sch s
+         where s.sart = 'LS'
+           and trim(s.schl) in ('LT', 'HR', 'EE', 'SL', 'IRAN', 'KAZ'))        schon_da
+      ,(select count(*) from user_triggers g
+         where g.trigger_name = 'T065SCH_ORAFLEX' and g.status = 'ENABLED')    trigger_recnum
+  from dual;
+
+-- 2b) Sicherung (42 Zeilen)
+create table t065sch_bak_20261222 as
+select * from t065sch where sart = 'LS';
+
+-- 2c) Anlegen (6 Zeilen), übrige Felder wie Polen
+insert into t065sch (sart, betr, schl, text1, text2, text3, text4
+                    ,zahl1, zahl2, zahl3, schalt1, schalt2, schalt3, schalt4
+                    ,datum1, datum2, datum3, frei, isocode)
+select p.sart, p.betr, n.schl, n.schl, n.iso2, p.text3, n.name
+      ,p.zahl1, p.zahl2, p.zahl3, p.schalt1, p.schalt2, p.schalt3, p.schalt4
+      ,p.datum1, p.datum2, p.datum3, p.frei, trim(v.id)
+  from (          select 'LT' schl, 'LT' iso2, 'Litauen' name from dual
+        union all select 'HR',      'HR',      'Kroatien'     from dual
+        union all select 'EE',      'EE',      'Estland'      from dual
+        union all select 'SL',      'SI',      'Slowenien'    from dual
+        union all select 'IRAN',    'IR',      'Iran'         from dual
+        union all select 'KAZ',     'KZ',      'Kasachstan'   from dual) n
+  join t065sch p on p.sart = 'LS' and p.betr = 0 and trim(p.schl) = 'PL'
+  join v000countries v on trim(v.iso_3166_1_alpha_2) = n.iso2
+ where not exists (select 1 from t065sch s
+                    where s.sart = 'LS' and s.betr = 0 and trim(s.schl) = n.schl);
+
+-- 2d) Kontrolle: IN_RECHNUNG A=AT, LT, HR, EE, SL=SI, IRAN=IR, KAZ=KZ; RECNUM je Zeile verschieden und > 0 -> commit; sonst rollback;
+select s.recnum, s.betr, s.schl, s.text1, s.text2, s.text4, s.isocode
+      ,v.iso_3166_1_alpha_2 in_rechnung, v.description iso_land
+  from t065sch s
+  left join v000countries v on trim(v.id) = trim(s.isocode)
+ where s.sart = 'LS'
+   and trim(s.schl) in ('A', 'LT', 'HR', 'EE', 'SL', 'IRAN', 'KAZ')
+ order by s.schl;
