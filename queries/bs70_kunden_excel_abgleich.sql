@@ -218,7 +218,10 @@ select '9 KommKz <> E: ' || k.art || ' / Folge ' || k.folge
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 5: Land alt -> neu, Kürzel im Länderstamm T065SCH (SART 'LS') vorhanden? (noch nicht ausgeführt)
+-- Schritt 5: Land alt -> neu, Kürzel im Länderstamm T065SCH (SART 'LS') vorhanden?
+--   Ergebnis 2026-12-22: nur 4 echte Änderungen: leer -> DE 2.471, D -> DE 145, leer -> NL 1, DK -> DEK 1 (DEK fehlt im
+--   Länderstamm, vermutlich Tippfehler). Alle übrigen Kürzel stehen schon so in SHCWare. Nicht im Länderstamm:
+--   B, US, UK, LT, SL, HR, TU, FI, SE, I, EE (17 Kunden). OFFEN: ISOCODE zu 'DE' ist 'DEU' statt 'DE' (E-Rechnung!)
 -- -------------------------------------------------------------------------------------
 with ls as (
   select trim(s.schl) schl, max(trim(s.isocode)) isocode, max(trim(s.text4)) landname
@@ -291,3 +294,9 @@ select w.feld
  where w.alt is not null
    and (w.neu is null or w.alt <> w.neu)
  order by 1, 2, 3;
+
+-- 5a) Länderstamm ansehen (alle Einträge, je Betrieb)
+select s.betr, s.schl, s.isocode, s.text1, s.text2, s.text3, s.text4
+  from t065sch s
+ where s.sart = 'LS'
+ order by s.schl, s.betr;
