@@ -6,7 +6,7 @@
 -- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
 --           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 4-7 (Vorschau, Prüfungen,
 --           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; Sicherung (8) angelegt;
---           offen: 5c (Quelltext Trigger und E-Rechnung), Änderungen.
+--           5c gelesen; offen: Änderungen ab Schritt 9.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -274,7 +274,7 @@ select s.name, s.type, s.line, trim(s.text) text
  order by s.name, s.type, s.line;
 
 -- 5c) Quelltext: Trigger der drei Tabellen (Liste siehe Schritt 8), Umwandlung des Landes, Ausgabe der USt-ID
---     (noch nicht ausgeführt)
+--     Ergebnis 2026-12-22: siehe schema/NOTES.md (E-Rechnung/Trigger BS)
 select s.type, s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
   from user_source s
  where (s.type = 'TRIGGER'
@@ -417,3 +417,55 @@ select g.table_name, g.trigger_name, g.status, g.triggering_event, g.trigger_typ
   from user_triggers g
  where g.table_name in ('T056AD', 'T042WKOM', 'T337INFP')
  order by g.table_name, g.trigger_name;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 9: Kundenstamm T056AD schreiben (noch nicht ausgeführt; 9a/9b Vorschläge, noch nicht bestätigt)
+--   Ein einziges UPDATE für alle Felder: Trigger (Protokoll, DATEV, LVS) laufen je Zeile nur einmal.
+--   IDNR leer in der Hilfstabelle = Feld leeren (' '); leere Kreditorennummer = SHCWare-Wert behalten.
+-- -------------------------------------------------------------------------------------
+-- 9a) USt-ID: '.' leeren (erwartet: 1521 Zeilen)
+update tmp_kd_mhc_20261222 x
+   set x.idnr = null
+ where trim(x.idnr) = '.';
+
+-- 9b) Länderkürzel, die im Länderstamm fehlen, auf vorhandene umstellen (erwartet: 14 Zeilen)
+update tmp_kd_mhc_20261222 x
+   set x.land = decode(trim(x.land), 'B', 'BE', 'US', 'USA', 'UK', 'GB', 'TU', 'TR'
+                                   , 'FI', 'FIN', 'SE', 'SW', 'I', 'IT', 'DK', 'DAN')
+ where trim(x.land) in ('B', 'US', 'UK', 'TU', 'FI', 'SE', 'I', 'DK');
+
+commit;
+
+-- 9c) Änderung (AutoCommit AUS)
+update t056ad t
+   set (t.leitwegid, t.idnr, t.refnr, t.kuli, t.land) =
+       (select nvl(trim(x.leitwegid), t.leitwegid)
+              ,nvl(trim(x.idnr), ' ')
+              ,case when trim(t.refnr) is null or trim(t.refnr) = '.'
+                    then nvl(trim(x.refnr), t.refnr) else t.refnr end
+              ,nvl(trim(x.kreditor), t.kuli)
+              ,nvl(trim(x.land), t.land)
+          from tmp_kd_mhc_20261222 x
+         where x.adrn = t.adrn)
+ where t.manr = 70 and t.sart = 'K'
+   and exists (select 1 from tmp_kd_mhc_20261222 x
+                where x.adrn = t.adrn
+                  and (   nvl(trim(x.leitwegid), '#') <> nvl(trim(t.leitwegid), '#')
+                       or nvl(trim(x.idnr), '#')      <> nvl(trim(t.idnr), '#')
+                       or nvl(trim(x.refnr), '#')     <> nvl(trim(t.refnr), '#')
+                       or nvl(trim(x.land), '#')      <> nvl(trim(t.land), '#')
+                       or (trim(x.kreditor) is not null
+                           and trim(x.kreditor) <> nvl(trim(t.kuli), '#'))));
+
+-- 9d) Kontrolle: 2766, sonst alles 0 -> commit; sonst rollback;
+select count(*) kunden
+      ,sum(case when nvl(trim(x.leitwegid), '#') <> nvl(trim(t.leitwegid), '#') then 1 else 0 end) leitweg_abw
+      ,sum(case when nvl(trim(x.idnr), '#')      <> nvl(trim(t.idnr), '#')      then 1 else 0 end) idnr_abw
+      ,sum(case when nvl(trim(x.refnr), '#')     <> nvl(trim(t.refnr), '#')     then 1 else 0 end) refnr_abw
+      ,sum(case when nvl(trim(x.land), '#')      <> nvl(trim(t.land), '#')      then 1 else 0 end) land_abw
+      ,sum(case when trim(x.kreditor) <> nvl(trim(t.kuli), '#')                 then 1 else 0 end) kuli_abw
+      ,sum(case when trim(b.refnr) <> '.' and trim(b.refnr) <> nvl(trim(t.refnr), '#') then 1 else 0 end) steuernr_ersetzt
+  from tmp_kd_mhc_20261222 x
+  join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
+  join t056ad_bak_20261222 b on b.manr = t.manr and b.sart = t.sart and b.adrn = t.adrn;

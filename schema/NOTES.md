@@ -100,6 +100,15 @@ je Mandant ein Schema.
   - `T056AD.LAND` war bei 2.472 von 2.766 Kunden leer. Länderstamm = `T065SCH` mit `SART = 'LS'` (`SCHL` = Kürzel,
     `TEXT4` = Name); eigene Kürzel, nicht durchgehend ISO (`A`, `L`, `F`, `H`, `SW`, `FIN`, `DAN`, `USA`). Zweistelliger
     ISO-Code steht zuverlässig in `TEXT2`; `ISOCODE` ist bei `D`/`DE` = `DEU` und bei `A` = `A`. `D` und `DE` sind gleich hinterlegt.
+  - **E-Rechnung (Quelltext gelesen 2026-12-22, `SHC_RAMAIL` / `SHC_UTL_ISOCODES`):** USt-ID des Käufers wird ausgegeben,
+    sobald das Feld nicht leer ist – ein `.` landet also als USt-ID in der ZUGFeRD-/XRechnung-Datei. Land:
+    `fGetIso_Country` sucht `T056AD.LAND` in `T065SCH` (`LS`); `ISOCODE` = `V000COUNTRIES.ID` (z.B. `DEU` → `DE`) oder ein
+    gültiger zweistelliger Code. Fehlt das Kürzel im Stamm oder ist `ISOCODE` ungültig, wird kein Land ausgegeben
+    (in `BS` betrifft das `A`: `ISOCODE` = `A` statt `AT`). `TEXT2` wird dafür nicht benutzt.
+  - **Trigger:** jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung) → nur
+    wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben. Änderungen werden in `T310CP1`/`T310CP3`
+    protokolliert (nicht für `LEITWEGID`). `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`;
+    bei `TELKZ = 'E'` keine Telefonumwandlung.
   Laufender Excel-Abgleich: `queries/bs70_kunden_excel_abgleich.sql`.
 - **Stammdaten aus Excel aktualisieren:** bewährter Ablauf in `queries/t056ad_excel_abgleich_kunden.sql`
   (Hilfstabelle `TMP_…` → Vorschau → Sicherung `<TABELLE>_BAK_YYYYMMDD` → UPDATE/MERGE ohne
