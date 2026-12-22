@@ -1,7 +1,8 @@
 -- =====================================================================================
 -- Zweck   : Länderstamm (T065SCH, SART 'LS') prüfen und korrigieren, damit das Land in E-Rechnungen richtig ankommt
 -- Mandant : BS (Länderstamm steht unter BETR 0 und gilt damit für Betrieb 30 UND 70)
--- Status  : in Arbeit seit 2026-12-22; Schritt 1 ausgeführt, Schritt 2 (fehlende Länder anlegen) noch nicht
+-- Status  : Schritte 1-2 ausgeführt 2026-12-22 (6 Länder angelegt, Kontrolle wie erwartet; COMMIT noch nicht bestätigt).
+--           Offen: falsche Länderkürzel in T056AD.LAND, Betrieb 30 (nicht beauftragt). Sicherung: T065SCH_BAK_20261222
 -- Logik   : Shc_Utl_Isocodes.fGetIso_Country (Quelltext gelesen 2026-12-22): ISOCODE = V000COUNTRIES.ID -> ISO-Code;
 --           sonst wird ISOCODE selbst genommen, wenn er für die Norm gültig ist; sonst KEIN Land in der Rechnung.
 -- =====================================================================================
@@ -107,6 +108,7 @@ select p.sart, p.betr, n.schl, n.schl, n.iso2, p.text3, n.name
                     where s.sart = 'LS' and s.betr = 0 and trim(s.schl) = n.schl);
 
 -- 2d) Kontrolle: IN_RECHNUNG A=AT, LT, HR, EE, SL=SI, IRAN=IR, KAZ=KZ; RECNUM je Zeile verschieden und > 0 -> commit; sonst rollback;
+--     Ergebnis 2026-12-22: alle 7 wie erwartet (RECNUM 18099-18104 neu)
 select s.recnum, s.betr, s.schl, s.text1, s.text2, s.text4, s.isocode
       ,v.iso_3166_1_alpha_2 in_rechnung, v.description iso_land
   from t065sch s
