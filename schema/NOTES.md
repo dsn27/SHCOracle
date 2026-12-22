@@ -88,31 +88,42 @@ je Mandant ein Schema.
 - **`T056AD` EDI-/Lieferantenfelder:** `ILN_RECHNUNG`, `ILN_LIEFERANT` (VARCHAR2(23), ILN 13-stellig),
   `KULI` (eigene Kundennr. beim Lieferanten), `VERB` (Verbandsnummer). Leere Werte sind bei MANR 46
   überwiegend NULL (~8.000–8.500 je Spalte), nur ~670 je Spalte `' '` → beim Löschen NULL setzen.
-- **`BS` Betrieb 70 („MHC“, MEGAHERTZCOM) – Kundenstamm** (Ist-Zustand geprüft 2026-12-22): 2.768 Kunden
-  (9 inaktiv). **Betrieb 30 vergibt dieselben Kundennummern an andere Kunden** (4 von 5 Stichproben)
-  → `MANR = 70` immer filtern. Abweichungen zur KBS (`SHC`):
+- **`BS` Betrieb 70 („MHC“, MEGAHERTZCOM) – Kundenstamm** (geprüft und aus Excel gepflegt 2026-12-22,
+  `queries/bs70_kunden_excel_abgleich.sql`): 2.768 Kunden (9 inaktiv), davon 2.766 in der Excel.
+  **Betrieb 30 vergibt dieselben Kundennummern an andere Kunden** (4 von 5 Stichproben) → `MANR` immer filtern.
+  Abweichungen zur KBS (`SHC`):
   - ZUGFeRD: `T337INFP` `INFOKZ = 'ZUG'` mit **`J`/`N`** (KBS: `S13` mit `1`/`0`).
-  - Mail am Kunden (`T042WKOM`, `PERSNR = 0`): zwei Arten nebeneinander, `E-MAIL` (422, `TELKZ` `E`) und `email1`
-    (765, `TELKZ` leer), beide `FOLGE` 6. Ansprechpartner: `e-Mail`, `FOLGE` 0.
-  - Rechnungsmail: `INVOIC` (Großschreibung, KBS: `Invoic`), `FOLGE` 13, erst 10 Einträge; `T679ERK` 21 × `XR`, 1 × `M`.
-  - `IDNR`, `REFNR`, `LEITWEGID`, `KULI` enthalten vereinzelt `.` als Platzhalter und `IDNR` auch Werte mit
-    führendem Tabulator (`trim()` entfernt ihn nicht).
-  - `T056AD.LAND` war bei 2.472 von 2.766 Kunden leer. Länderstamm = `T065SCH` mit `SART = 'LS'` (`SCHL` = Kürzel,
-    `TEXT4` = Name); eigene Kürzel, nicht durchgehend ISO (`A`, `L`, `F`, `H`, `SW`, `FIN`, `DAN`, `USA`). Zweistelliger
-    ISO-Code steht zuverlässig in `TEXT2`; `ISOCODE` ist bei `D`/`DE` = `DEU` (`A` seit 2026-12-22 `AUT`, vorher ungültig `A`). `D` und `DE` sind gleich hinterlegt.
-  - **E-Rechnung (Quelltext gelesen 2026-12-22, `SHC_RAMAIL` / `SHC_UTL_ISOCODES`):** USt-ID des Käufers wird ausgegeben,
-    sobald das Feld nicht leer ist – ein `.` landet also als USt-ID in der ZUGFeRD-/XRechnung-Datei. Land:
-    `fGetIso_Country` sucht `T056AD.LAND` in `T065SCH` (`LS`); `ISOCODE` = `V000COUNTRIES.ID` (z.B. `DEU` → `DE`) oder ein
-    gültiger zweistelliger Code. Fehlt das Kürzel im Stamm oder ist `ISOCODE` ungültig, wird kein Land ausgegeben;
-    der Vergleich mit `SCHL` unterscheidet Groß/Klein (`De` ≠ `DE`). `TEXT2` wird dafür nicht benutzt.
-    Länderstamm und Kürzel in Betrieb 30/70 am 2026-12-22 bereinigt (`queries/bs_laenderstamm_pruefen.sql`): `LT`, `HR`, `EE`,
-    `SL` (= Slowenien, ISO `SI`), `IRAN`, `KAZ` angelegt; danach steht jedes benutzte `T056AD.LAND` im Stamm.
-    `ISOCODE` muss bei `LS` **dreistellig** sein (`V000COUNTRIES.ID`, z.B. `BEL`; Vorgabe Benutzer), seit 2026-12-22 bei allen 48 Ländern so.
-  - **Trigger:** jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung) → nur
-    wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben. Änderungen werden in `T310CP1`/`T310CP3`
-    protokolliert (nicht für `LEITWEGID`). `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`;
-    bei `TELKZ = 'E'` keine Telefonumwandlung.
-  Excel-Abgleich 2026-12-22 (2.766 Kunden; Zahlen oben = Stand davor): `queries/bs70_kunden_excel_abgleich.sql`.
+  - Mail Ansprechpartner: `T042WKOM` `ART = 'email1'` (Schreibweise genau so), `PERSNR` 0, `KENN` `K`, `FOLGE` 6. Daneben
+    ältere Einträge `E-MAIL` (422), bewusst stehen gelassen. Ansprechpartner-Einträge: `e-Mail`, `FOLGE` 0.
+  - Rechnungsmail: `ART = 'INVOIC'` (Großschreibung, KBS: `Invoic`), `PERSNR` 0, `KENN` `K`, `FOLGE` 13.
+  - KommKz `TELKZ = 'E'` bei `email1` und `INVOIC` immer setzen (war bei `email1` durchgehend leer).
+  - Es gibt `email1`-Zeilen mit leerer `NR` (rund 340) → vorhandene Zeile per `UPDATE` füllen, nur fehlende `INSERT`en.
+  - Kreditorennummer der Excel = `T056AD.KULI`. Regeln des Benutzers: vorhandene Steuernummern (`REFNR`) nie ersetzen, führende
+    Nullen behalten, Deutschland = `D`; `.` ist bei Leitweg-ID/Steuernummer ein gewollter Wert, bei der USt-ID leer lassen.
+  - `IDNR` enthielt vereinzelt Werte mit führendem Tabulator (`trim()` entfernt ihn nicht).
+- **Länderstamm `T065SCH`, `SART = 'LS'`** (`BS`, geprüft und bereinigt 2026-12-22, `queries/bs_laenderstamm_pruefen.sql`):
+  `SCHL` = Kürzel in `T056AD.LAND`, `TEXT4` = Name, `TEXT2` = zweistelliger ISO-Code, `ISOCODE` = **dreistelliger** ISO-Code
+  (`V000COUNTRIES.ID`, z.B. `BEL`; Vorgabe Benutzer). Steht nur unter `BETR = 0`, gilt also für alle Betriebe des Schemas.
+  - Kürzel sind nicht durchgehend ISO: `A`, `L`, `F`, `H`, `G` (Griechenland), `C` (China), `SW` (Schweden), `DAN`, `FIN`, `PO`
+    (Portugal), `ESP`, `ID` (Indien), `SL` (Slowenien, ISO `SI`), `USA`. `D` und `DE` sind gleich hinterlegt.
+  - 2026-12-22: `LT`, `HR`, `EE`, `SL`, `IRAN`, `KAZ` angelegt, `ISOCODE` aller 48 Länder dreistellig, 193 falsche Kürzel in
+    Betrieb 30 berichtigt (`De`, `d`, `009`, `Polen` …). `T056AD.LAND` ist ein Freitextfeld ohne Prüfung gegen den Stamm
+    → Prüfabfrage (Schritt 1/3) bei Bedarf wiederholen. **`HS`, `SHC`, `SLDV` noch nicht geprüft.**
+  - Beim Zuordnen nicht nur nach dem Kürzel gehen, sondern PLZ/Ort ansehen (`P` war Polen, `S` zweimal Deutschland, `Austr` Wien).
+- **E-Rechnung: Land und USt-ID** (Quelltext `BS` gelesen 2026-12-22: `SHC_RAMAIL`, `SHC_UTL_ISOCODES`; Testrechnung steht noch aus):
+  - Land: `fGetIso_Country` sucht das Kürzel in `T065SCH` (`LS`), Groß/Klein zählt (`De` ≠ `DE`), und übersetzt `ISOCODE` über
+    `V000COUNTRIES` in den zweistelligen Code. Zweistelliger `ISOCODE` wird ersatzweise direkt genommen (mit Warnung im Log).
+    Kürzel fehlt oder `ISOCODE` ungültig → **kein Land in der Rechnung**. Land leer → Betriebsstamm `T070BETR.FR11`.
+  - USt-ID des Käufers (`T653ZRAK.USTIDNR56`) wird ausgegeben, sobald sie nicht leer ist → `.` als Platzhalter landet in der Datei.
+  - Leitweg-ID: `T056AD.LEITWEGID` → BuyerReference.
+- **Trigger auf den Stammdatentabellen** (`BS`, Code gelesen 2026-12-22):
+  - Jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung), die Adresse wird für DATEV
+    vorgemerkt → nur wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben, Buchhaltung vorher informieren.
+  - Änderungen an `T056AD` protokolliert SHCWare in `T310CP1`/`T310CP3` (nicht `LEITWEGID`).
+  - `T056AD_PLZ_ORT_LISTE` schreibt PLZ/Ort in `T065SCH` (`SART = 'ORT'`), läuft nur bei Änderung von `PLZ`/`ORT`/`PLZPSF`/`PSFORT`.
+  - `WECO` darf nicht geändert werden, wenn Buchungssätze (`T742BUPO`) existieren → ORA-20001.
+  - `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`; Telefonumwandlung nur bei `TELKZ` `T`/`F`.
+    `T065SCH`: `RECNUM` ebenfalls per Trigger (`_ORAFLEX`).
 - **Stammdaten aus Excel aktualisieren:** bewährter Ablauf in `queries/t056ad_excel_abgleich_kunden.sql`
   (Hilfstabelle `TMP_…` → Vorschau → Sicherung `<TABELLE>_BAK_YYYYMMDD` → UPDATE/MERGE ohne
   AutoCommit → Prüfung → COMMIT). Excel-Spalten mit ILN/Nummern vorher als Text formatieren.

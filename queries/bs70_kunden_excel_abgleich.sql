@@ -6,7 +6,7 @@
 -- Status  : abgeschlossen 2026-12-22, Schritte 1-11 inkl. 9a/9b ausgeführt und bestätigt (Endkontrolle Schritt 11).
 --           Rest: Testrechnung (E-Rechnung), Hilfstabelle TMP_KD_MHC_20261222 und Sicherungen *_BAK_20261222 später löschen.
 --
--- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
+-- ACHTUNG : Ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
 --           fehlen teilweise in SHCWare -> gegen die DB vergleichen, nicht nur Markiertes übernehmen.
 -- Regeln  : '.' in der Excel ist ein echter Wert und wird so übernommen (Benutzer 2026-12-22).
@@ -21,9 +21,9 @@
 --           Leitweg-ID/USt-ID/Steuernummer -> T056AD.LEITWEGID/IDNR/REFNR; Zugferd -> T337INFP INFOKZ 'ZUG'.
 --           Vorhandene Steuernummern (REFNR, außer '.') NIE ersetzen, führende Nullen behalten, Land Deutschland
 --           = 'D' statt 'DE' (Benutzer 2026-12-22) -> Schritt 7 bereinigt die Hilfstabelle entsprechend.
--- Offen   : - leere Zellen (Mail, Kreditor): SHCWare-Wert unverändert lassen? (Vorschlag)
---           - LAND wird mit gepflegt (Benutzer 2026-12-22), Kürzel vorher mit T065SCH SART 'LS' abgleichen (Schritt 5)
---           - vorhandene Einträge unter 'E-MAIL' (422): stehen lassen?
+-- Entschieden: leere Excel-Zellen (Mail, Kreditor) lassen den SHCWare-Wert unverändert; 'E-MAIL' (422) bleibt stehen;
+--           '.' bei der USt-ID wird geleert (9a, sonst steht er in der E-Rechnung); Länderkürzel siehe 9b und
+--           queries/bs_laenderstamm_pruefen.sql.
 -- =====================================================================================
 
 
@@ -115,7 +115,7 @@ select count(*) zeilen, count(distinct x.adrn) versch_adrn
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 3: Unter welcher Mail-Art stehen die Excel-Adressen heute? (nur lesend, noch nicht ausgeführt)
+-- Schritt 3: Unter welcher Mail-Art stehen die Excel-Adressen heute? (nur lesend, nicht ausgeführt, nicht gebraucht)
 -- -------------------------------------------------------------------------------------
 with x as (
   select trim(t.adrn) adrn, lower(trim(t.mail_asp)) asp, lower(trim(t.mail_rech)) rech, t.idnr
