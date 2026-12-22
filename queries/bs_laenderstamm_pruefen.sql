@@ -2,7 +2,7 @@
 -- Zweck   : Länderstamm (T065SCH, SART 'LS') prüfen und korrigieren, damit das Land in E-Rechnungen richtig ankommt
 -- Mandant : BS (Länderstamm steht unter BETR 0 und gilt damit für Betrieb 30 UND 70)
 -- Status  : Schritte 1-2 ausgeführt 2026-12-22 (6 Länder angelegt, Kontrolle wie erwartet; COMMIT noch nicht bestätigt).
---           Offen: falsche Länderkürzel in T056AD.LAND, Betrieb 30 (nicht beauftragt). Sicherung: T065SCH_BAK_20261222
+--           Offen: falsche Länderkürzel in T056AD.LAND, Betrieb 30 (beauftragt 2026-12-22, Schritt 3 ff.). Sicherung: T065SCH_BAK_20261222
 -- Logik   : Shc_Utl_Isocodes.fGetIso_Country (Quelltext gelesen 2026-12-22): ISOCODE = V000COUNTRIES.ID -> ISO-Code;
 --           sonst wird ISOCODE selbst genommen, wenn er für die Norm gültig ist; sonst KEIN Land in der Rechnung.
 -- =====================================================================================
@@ -116,3 +116,35 @@ select s.recnum, s.betr, s.schl, s.text1, s.text2, s.text4, s.isocode
  where s.sart = 'LS'
    and trim(s.schl) in ('A', 'LT', 'HR', 'EE', 'SL', 'IRAN', 'KAZ')
  order by s.schl;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3: Adressen mit Länderkürzel, das nicht im Länderstamm steht, mit Vorschlag (nur lesend; erwartet ca. 190 Zeilen)
+--   PLZ/Ort/USt-ID/Vorwahl zur Plausibilität; '?' = von Hand entscheiden (0, 000, 009, '.', '#', Aus, Austr)
+-- -------------------------------------------------------------------------------------
+select a.manr, a.sart, a.adrn, trim(a.name) name, trim(a.land) land_alt
+      ,case when trim(a.land) in ('d', 'De', 'de', 'DD', 'Df', 'DF', 'Deu', 'Deuts', 'GER') then 'D'
+            when trim(a.land) = 'B'                       then 'BE'
+            when trim(a.land) = 'CA'                      then 'CAN'
+            when trim(a.land) = 'CN'                      then 'C'
+            when trim(a.land) = 'cz'                      then 'CZ'
+            when trim(a.land) = 'DK'                      then 'DAN'
+            when trim(a.land) in ('E', 'Spani')           then 'ESP'
+            when trim(a.land) = 'Fin'                     then 'FIN'
+            when trim(a.land) = 'I'                       then 'IT'
+            when trim(a.land) = 'Kazac'                   then 'KAZ'
+            when trim(a.land) = 'LU'                      then 'L'
+            when trim(a.land) in ('P', 'PT')              then 'PO'
+            when trim(a.land) in ('pl', 'polen', 'Polen') then 'PL'
+            when trim(a.land) in ('S', 'SE')              then 'SW'
+            when trim(a.land) = 'UK'                      then 'GB'
+            when trim(a.land) = 'ungar'                   then 'H'
+            else '?' end vorschlag
+      ,trim(a.plz) plz, trim(a.ort) ort
+      ,substr(trim(a.idnr), 1, 2) ustid_land, substr(trim(a.tel), 1, 6) vorwahl
+      ,case when a.fr3 = 1 then 'inaktiv' else 'aktiv' end status
+  from t056ad a
+ where trim(a.land) is not null
+   and not exists (select 1 from t065sch s
+                    where s.sart = 'LS' and trim(s.schl) = trim(a.land))
+ order by vorschlag, land_alt, a.sart, a.adrn;
