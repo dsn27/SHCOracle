@@ -105,6 +105,8 @@ SHC wird informiert, sobald die Lösung läuft. Vorschlag für den Ablauf (vor d
 6. Bei Problemen: gesicherten Quelltext wieder einspielen. Bereits angelegte Aufträge behalten `NEGA = '2'`.
 7. Bis SHC die Änderung übernimmt: nach jedem SHC-Update prüfen, ob sie noch in `SHC043` enthalten ist
    (`ALL_SOURCE`, Suche nach `lNega_UK`).
+   SHC-Updates kommen nur als Quartalsrelease und erst nach Freigabe durch den Kunden; der Kunde weiß Bescheid.
+   → Vor jeder Freigabe klären, ob die Änderung enthalten ist, sonst direkt nach dem Release erneut einspielen.
 
 ## Test
 
