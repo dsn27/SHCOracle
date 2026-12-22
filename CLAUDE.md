@@ -25,7 +25,7 @@ führt die Abfragen selbst aus und schickt Ergebnisse zurück.
   | `HS` | Herzau und Schmitt (`MANR = 50`) |
   | `SHC` | KBS (ein Betrieb: `MANR = 46`) |
   | `SLDV` | SLDV (`MANR = 60`) |
-  | `BS` | B. Schmitt (zwei Betriebe: `MANR = 30` und `70`; Artikelstamm beider unter 30!) |
+  | `BS` | B. Schmitt (zwei Betriebe: `MANR = 30` und `70`; 70 = „MHC“/MEGAHERTZCOM; Artikelstamm beider unter 30, gleiche Kundennummern = verschiedene Kunden!) |
   | `COCO` | unbekannt (vermutlich alter/Test-Mandant, 2.497 Tabellen) |
 - Ignorieren: `APEX_*`, `ORDS_METADATA` (Oracle APEX), `ANMELDUNG` (1 Login-Tabelle).
 - Tabellen **ohne** Schema-Präfix schreiben, z.B. `t081auk` (nicht `shc.t081auk`) – der Benutzer
@@ -80,6 +80,10 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
 - Excel-Pflegelisten der KBS: Kopfzeile 1/2 = Tabelle/Spalte (`T056ADK` = `T056AD` mit `SART='K'`);
   Abläufe in `queries/t056ad_excel_abgleich_kunden.sql` und `queries/t042wkom_invoic_excel_abgleich.sql`,
   Stolperfallen beim Excel-Import in `NOTES.md`.
+- **Länderstamm** `T065SCH` `SART='LS'`: `T056AD.LAND` = `SCHL` (Groß/Klein zählt), `ISOCODE` muss **dreistellig** sein; fehlt das
+  Kürzel, steht kein Land in der E-Rechnung. `BS` am 2026-12-22 bereinigt (`queries/bs_laenderstamm_pruefen.sql`), `HS`/`SHC`/`SLDV` offen.
+- **Massenänderung `T056AD`:** jede geänderte Zeile wird per Trigger für DATEV vorgemerkt → nur echte Änderungen, ein `UPDATE`
+  für alle Felder. Stammdatenpflege `BS` Betrieb 70 aus Excel: `queries/bs70_kunden_excel_abgleich.sql`.
 - **User-Exits** (Programm SHC471U): Tabelle `T471UEXIT` (PL/SQL je Exit, ohne `MANR`), Code greift auf
   Package-Variablen wie `shc_ab001.row_t081auk` zu; der Package-Quelltext ist über `ALL_SOURCE` lesbar.
   Vorgehen in `queries/userexit_analyse.sql`, Details in `NOTES.md`, Abschnitt „User-Exits“.
