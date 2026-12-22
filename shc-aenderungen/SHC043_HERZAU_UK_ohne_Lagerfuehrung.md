@@ -3,6 +3,9 @@
 Stand: 2026-11-26 · Mandant HS (MANR 50) · Bezug: Package `HS.SHC043`, Funktion `kalk2_verarbeite_auftrag`
 (Zeilenangaben nach dem Package-Export vom 26.11.2026)
 
+Status: **Entwurf, nicht getestet/eingebaut** · 2026-12-22 vom Kunden als Lösung gewählt, Umsetzung ab Januar 2027.
+Die Alternative (Konstante `LAGERFORTSONDER`) entfällt, weil Handelsware weiter abgebucht werden muss.
+
 ## Problem
 
 Für Herzau führt die LogiCAL-Schnittstelle den Blechbestand: `UEB_DIP_CHARGENBEST` bucht die in LogiCAL

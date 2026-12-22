@@ -75,8 +75,8 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
 - **LogiCAL (Blechverwaltung, HS):** Tabellen `DIP_*` (unqualifiziert), Charge `T036MENG`
   (`LTYP='T'`) ↔ `DIP_BLECHE.EXREF1 = LAGO`. Bereinigung abgeschlossen: 179 MAN-Chargen am
   2026-11-25 ausgebucht (inkl. Artikel-Abgleich), 6 neue am 2026-12-22 (gleicher Ablauf). Ursache der MAN-Chargen geklärt (2026-11-26): Rechnungen von
-  LogiCAL-Aufträgen (`LM`) buchen das Blech ein zweites Mal ab, HS sperrt negative Bestände; Lösungsvorschlag
-  Konstante `LAGERFORTSONDER` vom Kunden grundsätzlich zugestimmt, Umsetzung ab Januar 2027, Klärung mit SHC offen – Details in `NOTES.md`, Abschnitt „LogiCAL“.
+  LogiCAL-Aufträgen (`LM`) buchen das Blech ein zweites Mal ab, HS sperrt negative Bestände; entschieden 2026-12-22:
+  `SHC043` anpassen (Entwurf in `shc-aenderungen/`, ab Januar 2027), Konstante `LAGERFORTSONDER` verworfen – Details in `NOTES.md`, Abschnitt „LogiCAL“.
 - Excel-Pflegelisten der KBS: Kopfzeile 1/2 = Tabelle/Spalte (`T056ADK` = `T056AD` mit `SART='K'`);
   Abläufe in `queries/t056ad_excel_abgleich_kunden.sql` und `queries/t042wkom_invoic_excel_abgleich.sql`,
   Stolperfallen beim Excel-Import in `NOTES.md`.
