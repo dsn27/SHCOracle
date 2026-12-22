@@ -148,3 +148,76 @@ select a.manr, a.sart, a.adrn, trim(a.name) name, trim(a.land) land_alt
    and not exists (select 1 from t065sch s
                     where s.sart = 'LS' and trim(s.schl) = trim(a.land))
  order by vorschlag, land_alt, a.sart, a.adrn;
+--   Ergebnis 2026-12-22: 193 Zeilen (181 Kunden, 11 Lieferanten, 1 Anschrift; nur Betrieb 30), alle über PLZ/Ort eindeutig.
+--   Abweichend vom Kürzel: 129196 P = Polen; 104037, 337401 S = Deutschland; 11984 (009) Ungarn; 14174 (009), 33232 (Austr) Österreich;
+--   37685 (Aus) Australien; übrige '#', '.', 0, 000, 009 = Deutschland.
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 4: Länderkürzel in Betrieb 30 berichtigen (AutoCommit AUS; noch nicht ausgeführt)
+--   T056AD_PLZ_ORT_LISTE läuft nur bei Änderung von PLZ/Ort, also hier nicht. DATEV merkt die Adressen vor.
+-- -------------------------------------------------------------------------------------
+-- 4a) Hilfstabelle mit altem und neuem Kürzel (193 Zeilen)
+create table tmp_land_bs30_20261222 as
+select a.manr, a.sart, a.adrn, trim(a.land) land_alt
+      ,case when a.manr = 30 and a.sart = 'K' and trim(a.adrn) = '37685'               then 'AUS'
+            when a.manr = 30 and a.sart = 'K' and trim(a.adrn) in ('14174', '33232')   then 'A'
+            when a.manr = 30 and a.sart = 'K' and trim(a.adrn) = '11984'               then 'H'
+            when a.manr = 30 and a.sart = 'K' and trim(a.adrn) = '129196'              then 'PL'
+            when a.manr = 30 and a.sart = 'K' and trim(a.adrn) in ('104037', '337401') then 'D'
+            when trim(a.land) in ('#', '.', '0', '000', '009', 'd', 'De', 'de', 'DD'
+                                 ,'Df', 'DF', 'Deu', 'Deuts', 'GER')                   then 'D'
+            when trim(a.land) = 'B'                       then 'BE'
+            when trim(a.land) = 'CA'                      then 'CAN'
+            when trim(a.land) = 'CN'                      then 'C'
+            when trim(a.land) = 'cz'                      then 'CZ'
+            when trim(a.land) = 'DK'                      then 'DAN'
+            when trim(a.land) in ('E', 'Spani')           then 'ESP'
+            when trim(a.land) = 'Fin'                     then 'FIN'
+            when trim(a.land) = 'I'                       then 'IT'
+            when trim(a.land) = 'Kazac'                   then 'KAZ'
+            when trim(a.land) = 'LU'                      then 'L'
+            when trim(a.land) = 'PT'                      then 'PO'
+            when trim(a.land) in ('pl', 'polen', 'Polen') then 'PL'
+            when trim(a.land) in ('S', 'SE')              then 'SW'
+            when trim(a.land) = 'UK'                      then 'GB'
+            when trim(a.land) = 'ungar'                   then 'H'
+       end land_neu
+  from t056ad a
+ where a.manr = 30
+   and trim(a.land) is not null
+   and not exists (select 1 from t065sch s
+                    where s.sart = 'LS' and trim(s.schl) = trim(a.land));
+
+-- 4b) Vorschau: D 149, PL 8, IT 7, BE 5, L 4, SW 3, A/C/ESP/GB/H je 2, AUS/CAN/CZ/DAN/FIN/KAZ/PO je 1; NICHT_IM_STAMM 0
+select nvl(t.land_neu, '???') land_neu, count(*) adressen
+      ,sum(case when l.schl is null then 1 else 0 end) nicht_im_stamm
+  from tmp_land_bs30_20261222 t
+  left join (select distinct trim(s.schl) schl from t065sch s where s.sart = 'LS') l on l.schl = t.land_neu
+ group by t.land_neu
+ order by 2 desc, 1;
+
+-- 4c) Sicherung (193 Zeilen)
+create table t056ad_bak_20261222_30 as
+select a.* from t056ad a
+ where exists (select 1 from tmp_land_bs30_20261222 t
+                where t.manr = a.manr and t.sart = a.sart and t.adrn = a.adrn);
+
+-- 4d) Änderung (193 Zeilen)
+update t056ad a
+   set a.land = (select t.land_neu from tmp_land_bs30_20261222 t
+                  where t.manr = a.manr and t.sart = a.sart and t.adrn = a.adrn)
+ where exists (select 1 from tmp_land_bs30_20261222 t
+                where t.manr = a.manr and t.sart = a.sart and t.adrn = a.adrn
+                  and t.land_neu is not null and t.land_alt = trim(a.land));
+
+-- 4e) Kontrolle: 193 / 193 / 0 -> commit; sonst rollback;
+select (select count(*) from tmp_land_bs30_20261222)                          adressen
+      ,(select count(*) from tmp_land_bs30_20261222 t
+          join t056ad a on a.manr = t.manr and a.sart = t.sart and a.adrn = t.adrn
+         where trim(a.land) = t.land_neu)                                     richtig
+      ,(select count(*) from t056ad a
+         where trim(a.land) is not null
+           and not exists (select 1 from t065sch s
+                            where s.sart = 'LS' and trim(s.schl) = trim(a.land))) noch_falsch
+  from dual;
