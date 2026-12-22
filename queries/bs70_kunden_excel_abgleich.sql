@@ -4,7 +4,8 @@
 -- Mandant : BS, NUR MANR = 70 (MEGAHERTZCOM, „MHC“). Im Schema BS liegt auch Betrieb 30, dort sind
 --           dieselben Kundennummern an ANDERE Kunden vergeben -> MANR = 70 nie weglassen!
 -- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
---           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 3 offen.
+--           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 4-7 (Vorschau, Prüfungen,
+--           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; offen: 5b (Quelltext E-Rechnung), ab Schritt 8.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -324,7 +325,7 @@ select s.name, s.type, s.line, trim(s.text) text
  order by s.name, s.type, s.line;
 
 -- -------------------------------------------------------------------------------------
--- Schritt 7: Hilfstabelle nach den Regeln des Benutzers anpassen (noch nicht ausgeführt)
+-- Schritt 7: Hilfstabelle nach den Regeln des Benutzers anpassen (ausgeführt 2026-12-22, Kontrolle wie erwartet)
 -- -------------------------------------------------------------------------------------
 -- 1) Land: DE -> D (erwartet: 2639 Zeilen)
 update tmp_kd_mhc_20261222 x
@@ -362,3 +363,31 @@ select sum(case when trim(t.land)  is null and trim(x.land)  is not null then 1 
       ,sum(case when trim(t.kuli)  <> trim(x.kreditor)                   then 1 else 0 end) kuli_geaendert
   from tmp_kd_mhc_20261222 x
   join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 8: Sicherung (direkt vor der Änderung; noch nicht ausgeführt)
+-- -------------------------------------------------------------------------------------
+create table t056ad_bak_20261222 as
+select t.* from t056ad t
+ where t.manr = 70 and t.sart = 'K';
+
+create table t042wkom_bak_20261222 as
+select w.* from t042wkom w
+ where w.manr = 70 and w.sart = 'K' and w.persnr = 0
+   and upper(w.art) in ('EMAIL1', 'INVOIC');
+
+create table t337infp_bak_20261222 as
+select u.* from t337infp u
+ where u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG';
+
+-- Kontrolle: T056AD 2768, T337INFP 5
+select 'T056AD' tabelle, count(*) zeilen from t056ad_bak_20261222
+union all select 'T042WKOM', count(*) from t042wkom_bak_20261222
+union all select 'T337INFP', count(*) from t337infp_bak_20261222;
+
+-- Trigger auf den drei Tabellen (setzt einer RECNUM / TELNR?)
+select g.table_name, g.trigger_name, g.status, g.triggering_event, g.trigger_type, g.description
+  from user_triggers g
+ where g.table_name in ('T056AD', 'T042WKOM', 'T337INFP')
+ order by g.table_name, g.trigger_name;
