@@ -1,7 +1,7 @@
 -- =====================================================================================
 -- Zweck   : Länderstamm (T065SCH, SART 'LS') prüfen und korrigieren, damit das Land in E-Rechnungen richtig ankommt
 -- Mandant : BS (Länderstamm steht unter BETR 0 und gilt damit für Betrieb 30 UND 70)
--- Status  : abgeschlossen 2026-12-22, Schritte 1-4 ausgeführt, Endkontrolle 193 / 193 / 0, COMMIT vom Benutzer bestätigt.
+-- Status  : Schritte 1-4 abgeschlossen 2026-12-22 (Endkontrolle 193 / 193 / 0, COMMIT bestätigt); Schritt 5 noch nicht ausgeführt.
 --           Später löschen: TMP_LAND_BS30_20261222, T065SCH_BAK_20261222, T056AD_BAK_20261222_30
 -- Logik   : Shc_Utl_Isocodes.fGetIso_Country (Quelltext gelesen 2026-12-22): ISOCODE = V000COUNTRIES.ID -> ISO-Code;
 --           sonst wird ISOCODE selbst genommen, wenn er für die Norm gültig ist; sonst KEIN Land in der Rechnung.
@@ -221,3 +221,39 @@ select (select count(*) from tmp_land_bs30_20261222)                          ad
            and not exists (select 1 from t065sch s
                             where s.sart = 'LS' and trim(s.schl) = trim(a.land))) noch_falsch
   from dual;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 5: ISOCODE im Länderstamm von zwei- auf dreistellig umstellen (Vorgabe Benutzer 2026-12-22: muss dreistellig sein)
+--   Dreistellig = V000COUNTRIES.ID, so wie SHCWare es selbst speichert (DEU, AUT). Sicherung: T065SCH_BAK_20261222 aus 2b.
+-- -------------------------------------------------------------------------------------
+-- 5a) Vorschau (38 Zeilen, ISO_NEU überall gefüllt und gleich ISO3)
+select trim(s.schl) kuerzel, trim(s.text4) land, trim(s.isocode) iso_alt
+      ,trim(v.id) iso_neu, trim(v.iso_3166_1_alpha_3) iso3, trim(v.description) iso_land
+  from t065sch s
+  left join v000countries v on trim(v.iso_3166_1_alpha_2) = trim(s.isocode)
+ where s.sart = 'LS'
+   and nvl(length(trim(s.isocode)), 0) <> 3
+ order by s.schl;
+
+-- 5b) Änderung (38 Zeilen, AutoCommit AUS)
+update t065sch s
+   set s.isocode = (select trim(v.id) from v000countries v
+                     where trim(v.iso_3166_1_alpha_2) = trim(s.isocode))
+ where s.sart = 'LS'
+   and length(trim(s.isocode)) = 2
+   and exists (select 1 from v000countries v
+                where trim(v.iso_3166_1_alpha_2) = trim(s.isocode)
+                  and trim(v.id) is not null);
+
+-- 5c) Kontrolle: 48 / 48 / 0 / 0 / 38 -> commit; sonst rollback;
+select count(*) laender
+      ,sum(case when length(trim(s.isocode)) = 3 then 1 else 0 end)                      dreistellig
+      ,sum(case when v.id is null then 1 else 0 end)                                     unbekannt
+      ,sum(case when trim(v.iso_3166_1_alpha_2) <> trim(s.text2) then 1 else 0 end)      falsches_land
+      ,sum(case when b.schl is not null and trim(b.isocode) <> trim(s.isocode)
+                then 1 else 0 end)                                                       geaendert
+  from t065sch s
+  left join v000countries v on trim(v.id) = trim(s.isocode)
+  left join t065sch_bak_20261222 b on b.sart = s.sart and b.betr = s.betr and b.schl = s.schl
+ where s.sart = 'LS';
