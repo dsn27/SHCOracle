@@ -700,13 +700,19 @@ Zeitstrahl `T092EP` + `T036HIST` für 103802 (1.4539) Lager 66 seit Reorganisati
 - Neue Anarbeitungsartikel in LogiCAL erscheinen sonst nur als „Weitere Anarb“ – dann an allen drei Stellen der
   Abfrage nachpflegen (Spaltenliste, NOT-IN-Liste `wflag`, Liste „Nur Laser Auftrag“).
 
+### Zweite Bereinigung der MAN-Chargen (2026-12-22)
+- Kunde wollte vor der Entscheidung zur Ursache erneut aufräumen. 6 neue MAN-Chargen seit 23.11.2026 (3.491,80 kg,
+  Lager 66), zu jeder ist die zugehörige Rechnung gebucht. Ausgebucht wie am 25.11. (Artikel = Chargensumme,
+  netto −3.321,40 kg); alle Prüfwerte ok, **COMMIT durch Benutzer noch zu bestätigen**.
+  Details im Kopf von `queries/hs_blechchargen_man_ausbuchen.sql`.
+- Die Ursache besteht weiter → bis `LAGERFORTSONDER` o.ä. umgesetzt ist, entstehen neue MAN-Chargen.
+
 ### Rechnungssperre – Stand (2026-11-26)
 - Kundenunterlage erstellt (Link oben), Empfehlung Weg A (`LAGERFORTSONDER` LM/66,69), C (SHC043 setzt `NEGA = 2` nur an
   der Blechkomponente) als dauerhafte Lösung. **Wartet auf:** Freigabe Kunde, Klärung mit SHC (Konstante in der
   Version wirksam? Statistik/Einstandspreis/Rohertrag ohne Lagerführung? Kosten C).
-- Danach: Konstante setzen, an nächster LogiCAL-Rechnung prüfen; erst dann neue MAN-Chargen 011438 (2.700 kg, 103802),
-  011453 (300 kg, 1016008), 011454 (270 kg, 100230) wie am 25.11. ausbuchen (`queries/hs_blechchargen_man_ausbuchen.sql`,
-  Datum/Erwartungswerte anpassen).
+- Danach: Konstante setzen, an nächster LogiCAL-Rechnung prüfen. (Die MAN-Chargen 011438, 011453, 011454 wurden
+  bereits mit der zweiten Bereinigung am 2026-12-22 ausgebucht, siehe oben.)
 - Bis dahin: Kunde soll keine MAN-Chargen mehr anlegen.
 - Offen, nicht beauftragt: 256 `LE`-Aufträge ohne LogiCAL (seit 07/2025) verkaufen Blech aus 66/69 – Abgang wird vom
   nächsten DIP-Lauf vermutlich zurückgenommen, Charge bleibt → möglicherweise zweite Quelle zu hoher Chargenbestände.
