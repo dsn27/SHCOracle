@@ -5,7 +5,8 @@
 --           dieselben Kundennummern an ANDERE Kunden vergeben -> MANR = 70 nie weglassen!
 -- Status  : IN ARBEIT. Schritt 1 und 2 ausgeführt 2026-12-22 (Hilfstabelle gefüllt: 2.766 Zeilen, alle Kunden
 --           gefunden, alle Namen gleich; MARKIERT/ROT nicht mit eingefügt); Schritt 4-7 (Vorschau, Prüfungen,
---           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; offen: 5b (Quelltext E-Rechnung), ab Schritt 8.
+--           Hilfstabelle bereinigt) ausgeführt; Schritt 3 entfallen; Sicherung (8) angelegt;
+--           offen: 5c (Quelltext E-Rechnung), Trigger (8), Änderungen.
 --
 -- ACHTUNG : Ändert später Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.766 Kunden; nur 723 Zeilen haben markierte Änderungen, aber auch unmarkierte Werte
@@ -386,7 +387,7 @@ select sum(case when trim(t.land)  is null and trim(x.land)  is not null then 1 
 
 
 -- -------------------------------------------------------------------------------------
--- Schritt 8: Sicherung (direkt vor der Änderung; noch nicht ausgeführt)
+-- Schritt 8: Sicherung (angelegt 2026-12-22)
 -- -------------------------------------------------------------------------------------
 create table t056ad_bak_20261222 as
 select t.* from t056ad t
@@ -401,7 +402,7 @@ create table t337infp_bak_20261222 as
 select u.* from t337infp u
  where u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG';
 
--- Kontrolle: T056AD 2768, T337INFP 5
+-- Kontrolle: T056AD 2768, T042WKOM 1118 (1.108 email1 + 10 INVOIC), T337INFP 5
 select 'T056AD' tabelle, count(*) zeilen from t056ad_bak_20261222
 union all select 'T042WKOM', count(*) from t042wkom_bak_20261222
 union all select 'T337INFP', count(*) from t337infp_bak_20261222;
