@@ -489,3 +489,82 @@ select count(*) kunden
   from tmp_kd_bs30_20261223 x
   join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
   join t056ad_bak_20261223 b on b.manr = t.manr and b.sart = t.sart and b.adrn = t.adrn;
+--   Ergebnis 2026-12-23: 32477 / 30149 / 0 / 0 / 0 / 0 / 0 / 183 / 0 -> wie erwartet (COMMIT noch vom Benutzer bestätigen lassen)
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 9: Mail (E-MAIL, INVOIC) in T042WKOM und ZUGFeRD in T337INFP schreiben (AutoCommit AUS)
+--   Nur Groß/Klein verschieden -> Adresse bleibt. Vorhandene Folge bleibt; neu: E-MAIL Folge 6, INVOIC Folge 13. T042WKOM hat in BS keinen DATEV-Trigger.
+-- -------------------------------------------------------------------------------------
+-- 9a) vorhandene Einträge ändern, KommKz E (mindestens 1014 Zeilen)
+update t042wkom w
+   set (w.nr, w.telkz) =
+       (select case when lower(trim(w.nr)) = lower(trim(decode(w.art, 'E-MAIL', x.mail_kd, x.mail_rech)))
+                    then w.nr else trim(decode(w.art, 'E-MAIL', x.mail_kd, x.mail_rech)) end
+              ,'E'
+          from tmp_kd_bs30_20261223 x
+         where x.adrn = w.adrn)
+ where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K'
+   and w.art in ('E-MAIL', 'INVOIC')
+   and exists (select 1 from tmp_kd_bs30_20261223 x
+                where x.adrn = w.adrn
+                  and trim(decode(w.art, 'E-MAIL', x.mail_kd, x.mail_rech)) is not null
+                  and (   nvl(lower(trim(w.nr)), '#') <> lower(trim(decode(w.art, 'E-MAIL', x.mail_kd, x.mail_rech)))
+                       or nvl(w.telkz, '#') <> 'E'));
+
+-- 9b) E-MAIL neu anlegen (rund 3442 Zeilen)
+insert into t042wkom (manr, sart, adrn, persnr, kenn, art, nr, folge, telkz, telnr)
+select 30, 'K', x.adrn, 0, 'K', 'E-MAIL', trim(x.mail_kd), 6, 'E', ' '
+  from tmp_kd_bs30_20261223 x
+ where trim(x.mail_kd) is not null
+   and not exists (select 1 from t042wkom w
+                    where w.manr = 30 and w.sart = 'K' and w.adrn = x.adrn
+                      and w.persnr = 0 and w.kenn = 'K' and w.art = 'E-MAIL');
+
+-- 9c) INVOIC neu anlegen (rund 2755 Zeilen)
+insert into t042wkom (manr, sart, adrn, persnr, kenn, art, nr, folge, telkz, telnr)
+select 30, 'K', x.adrn, 0, 'K', 'INVOIC', trim(x.mail_rech), 13, 'E', ' '
+  from tmp_kd_bs30_20261223 x
+ where trim(x.mail_rech) is not null
+   and not exists (select 1 from t042wkom w
+                    where w.manr = 30 and w.sart = 'K' and w.adrn = x.adrn
+                      and w.persnr = 0 and w.kenn = 'K' and w.art = 'INVOIC');
+
+-- 9d) ZUGFeRD-Kennzeichen (2794 Zeilen)
+merge into t337infp u
+using (select x.adrn, trim(x.zugferd) wert from tmp_kd_bs30_20261223 x
+        where trim(x.zugferd) is not null) q
+   on (u.sart = 'KND' and u.infokz = 'ZUG' and u.manr = 30 and u.sart56 = 'K' and u.adrn = q.adrn)
+ when matched then
+      update set u.inhalt1 = q.wert where nvl(trim(u.inhalt1), '#') <> q.wert
+ when not matched then
+      insert (sart, infokz, manr, sart56, adrn, inhalt1)
+      values ('KND', 'ZUG', 30, 'K', q.adrn, q.wert);
+
+-- Kontrolle: E-MAIL 8734/8734, INVOIC 2849/2849, ZUG 2850/2850, sonst 0 -> commit; sonst rollback;
+with m as (
+  select w.adrn, w.art, count(*) anz, max(trim(w.nr)) nr
+        ,sum(case when w.telkz = 'E' then 0 else 1 end) ohne_e
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K' and w.art in ('E-MAIL', 'INVOIC')
+   group by w.adrn, w.art
+  union all
+  select u.adrn, 'ZUG', count(*), max(trim(u.inhalt1)), 0
+    from t337infp u
+   where u.manr = 30 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG'
+   group by u.adrn
+), e as (
+            select x.adrn, 'E-MAIL' art, trim(x.mail_kd) wert from tmp_kd_bs30_20261223 x
+  union all select x.adrn, 'INVOIC', trim(x.mail_rech) from tmp_kd_bs30_20261223 x
+  union all select x.adrn, 'ZUG',    trim(x.zugferd)   from tmp_kd_bs30_20261223 x
+)
+select e.art, count(*) soll
+      ,sum(case when lower(e.wert) = lower(m.nr) then 1 else 0 end)            gleich
+      ,sum(case when lower(e.wert) = lower(m.nr) then 0 else 1 end)            abweichend
+      ,sum(case when m.anz > 1 then 1 else 0 end)                              doppelt
+      ,sum(nvl(m.ohne_e, 0))                                                   kommkz_fehlt
+  from e
+  left join m on m.adrn = e.adrn and m.art = e.art
+ where e.wert is not null
+ group by e.art
+ order by e.art;
