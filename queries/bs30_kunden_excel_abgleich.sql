@@ -2,7 +2,7 @@
 -- Zweck   : Kundenstamm Betrieb 30 aus der Excel „BSM_Master_final_3“ pflegen (Mail, E-Rechnungs-Adresse, Leitweg-ID,
 --           USt-ID, Steuernummer, Land, ZUGFeRD)
 -- Mandant : BS, NUR MANR = 30. Betrieb 70 hat dieselben Kundennummern für ANDERE Kunden -> MANR = 30 nie weglassen!
--- Status  : in Arbeit seit 2026-12-23; Schritt 1 noch nicht ausgeführt
+-- Status  : in Arbeit seit 2026-12-23; Schritt 1 ausgeführt, Schritt 2 (Hilfstabelle) noch nicht
 -- Vorlage : queries/bs70_kunden_excel_abgleich.sql (gleicher Ablauf, Betrieb 70)
 -- Excel   : 32.479 Kunden (Anrede überall „Firma“), 22.708 davon ohne jede Angabe außer Name/Land. Gefüllt: EMAIL1 8.735,
 --           MAIL_INVOIC 2.847, LEITWEG_ID 2.875 (2.824 '.'), UST_IDNR 6.666 (1.201 '.'), STEUERNUMMER 3.743 (2.384 '.'),
@@ -18,6 +18,11 @@
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 1: Ist-Zustand (nur lesend)
+--   Ergebnis 2026-12-23: 195.517 Kunden (1.620 inaktiv); 6/6 Stichproben-Namen gleich. LAND 147.874 leer; IDNR 2.499 gefüllt, 5 Punkte;
+--   REFNR 1.032 gefüllt, 94 Punkte; LEITWEGID 49 gefüllt, 100 Punkte. INVOIC 97 (Folge 13; 4 davon mit falschem KommKz).
+--   ZUGFeRD: T337INFP 'ZUG' J/N, 60 Einträge. T679ERK: 122 M, 81 XR.
+--   Mail am Kunden: ART 'E-MAIL', FOLGE 6 (rund 25.000), daneben FOLGE 0 (4.090 gefüllt, 85.021 mit leerer NR).
+--   'email1' (Betrieb 70) gibt es in Betrieb 30 NICHT -> Mail-Art mit dem Benutzer klären.
 -- -------------------------------------------------------------------------------------
 with k as (
   select a.adrn, a.fr3, trim(a.anrs) anrs, trim(a.name) name, trim(a.land) land, trim(a.idnr) idnr
@@ -78,3 +83,32 @@ with k as (
 select user schema_name, e.*
   from e
  order by e.bereich, e.merkmal;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 2: Hilfstabelle; Import der CSV (Semikolon, Windows-1252) per Text-Importer
+--   Importdatei: Länderkürzel schon auf den Länderstamm umgestellt (B->BE, DK->DAN, I->IT, E->ESP, P->PO, S->SW, IRL->IE, CN->C,
+--   BG->BUL, CDN->CAN; 129196 P->PL); RO, ZA, M unverändert. Anführungszeichen im Namen durch ' ersetzt. Sonst wie Excel.
+-- -------------------------------------------------------------------------------------
+create table tmp_kd_bs30_20261223 (
+   adrn       varchar2(8) primary key
+  ,name       varchar2(100)
+  ,land       varchar2(5)
+  ,mail_kd    varchar2(100)
+  ,mail_rech  varchar2(100)
+  ,leitwegid  varchar2(30)
+  ,idnr       varchar2(40)
+  ,refnr      varchar2(26)
+  ,zugferd    varchar2(1)
+);
+
+-- Kontrolle: 32479 / 32475 / 8735 / 2847 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
+select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.mail_rech) mail_rech
+      ,count(x.leitwegid) leitweg, count(x.idnr) ustid, count(x.refnr) steuernr, count(x.zugferd) zugferd
+      ,sum(case when x.idnr = '.' then 1 else 0 end) ustid_punkt
+      ,sum(case when t.adrn is null then 1 else 0 end) nicht_in_shcware
+      ,sum(case when upper(trim(replace(t.name, '"', ''''))) <> upper(trim(x.name)) then 1 else 0 end) name_abweichend
+      ,sum(case when l.schl is null and x.land is not null then 1 else 0 end) land_nicht_im_stamm
+  from tmp_kd_bs30_20261223 x
+  left join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+  left join (select distinct trim(s.schl) schl from t065sch s where s.sart = 'LS') l on l.schl = x.land;

@@ -103,6 +103,9 @@ je Mandant ein Schema.
     **auch bei der USt-ID** (Benutzer 2026-12-22, bestätigt 2026-12-23). In Betrieb 70 wurden 1.521 Punkte bei `IDNR` auf
     Vorschlag von Claude trotzdem geleert (Schritt 9a) – Nachtrag offen.
   - `IDNR` enthielt vereinzelt Werte mit führendem Tabulator (`trim()` entfernt ihn nicht).
+- **`BS` Betrieb 30 – Kundenstamm** (geprüft 2026-12-23): 195.517 Kunden (1.620 inaktiv), überwiegend Privatkunden; Firmen meist
+  `ANRS = 'Fa'` (rund 29.000). Kundenmail = `ART = 'E-MAIL'`, `FOLGE` 6 (rund 25.000), daneben 85.021 leere Zeilen mit `FOLGE` 0; die Art
+  `email1` gibt es hier nicht. Rechnungsmail `INVOIC` (`FOLGE` 13) und ZUGFeRD (`ZUG`, `J`/`N`) wie Betrieb 70.
 - **Länderstamm `T065SCH`, `SART = 'LS'`** (`BS`, geprüft und bereinigt 2026-12-22, `queries/bs_laenderstamm_pruefen.sql`):
   `SCHL` = Kürzel in `T056AD.LAND`, `TEXT4` = Name, `TEXT2` = zweistelliger ISO-Code, `ISOCODE` = **dreistelliger** ISO-Code
   (`V000COUNTRIES.ID`, z.B. `BEL`; Vorgabe Benutzer). Steht nur unter `BETR = 0`, gilt also für alle Betriebe des Schemas.
