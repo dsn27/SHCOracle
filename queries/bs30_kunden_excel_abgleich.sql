@@ -9,10 +9,13 @@
 --           Z_ZUGFERD 2.850 (2.831 J, 19 N). Alle Mailadressen formal in Ordnung.
 -- Regeln  : wie Betrieb 70: '.' ist ein echter Wert und wird übernommen, AUCH bei der USt-ID (Benutzer 2026-12-23);
 --           vorhandene Steuernummern nie ersetzen, leere Zellen löschen nichts, KommKz immer 'E'.
--- Offen   : - Länderkürzel, die nicht im Länderstamm stehen: B, DK, I, E, P, S, IRL, CN, BG, CDN (Umsetzung wie am 2026-12-22),
---             ohne Eintrag im Stamm: RO, ZA, M. Land nicht blind übernehmen (P bei 129196 = Polen).
---           - 14 Kommentare „ZU TUN“ bei USt-ID, 2 beim Namen; 14 USt-IDs mit falschem Format
---           - 3 Kunden mit ZUGFeRD J ohne Rechnungsmail (325910, 348172, 370977)
+--           ZUGFeRD 'J' ohne Rechnungsmail: immer EMAIL1 als INVOIC nehmen (Benutzer 2026-12-23) -> 325910, 348172, 370977.
+-- Korrigiert (Importdatei v2): 44 Länderkürzel; 9 USt-IDs: 113374, 27496, 27498, 27730, 29573 (fehlende Stelle), 28361 (BG -> GB),
+--           28410 (PI -> IT), 366389 (CH -> CHE), 358715 (IE, Prüfbuchstabe J ergänzt). Prüfziffer aller 5.374 DE-Nummern ist gültig.
+--           Nicht herleitbar, bleiben wie in der Excel: 28544 (FR, eine Stelle fehlt), 306444 (DK, eine Stelle zu viel).
+-- Offen   : - Mail-Art für EMAIL1: 'E-MAIL' (Folge 6) oder 'email1'
+--           - RO und ZA im Länderstamm anlegen; M bei 115702 und leeres Land bei 4 Kunden klären (Liste in Schritt 2)
+--           - Kommentare „ZU TUN“ in der Excel (14 USt-ID, 2 Name): beim Kunden/Kollegen nachfragen
 -- =====================================================================================
 
 
@@ -88,7 +91,7 @@ select user schema_name, e.*
 -- -------------------------------------------------------------------------------------
 -- Schritt 2: Hilfstabelle; Import der CSV (Semikolon, Windows-1252) per Text-Importer
 --   Importdatei: Länderkürzel schon auf den Länderstamm umgestellt (B->BE, DK->DAN, I->IT, E->ESP, P->PO, S->SW, IRL->IE, CN->C,
---   BG->BUL, CDN->CAN; 129196 P->PL); RO, ZA, M unverändert. Anführungszeichen im Namen durch ' ersetzt. Sonst wie Excel.
+--   BG->BUL, CDN->CAN; 129196 P->PL); RO, ZA, M unverändert (fehlen im Stamm). Anführungszeichen im Namen durch ' ersetzt. Sonst wie Excel.
 -- -------------------------------------------------------------------------------------
 create table tmp_kd_bs30_20261223 (
    adrn       varchar2(8) primary key
@@ -102,7 +105,7 @@ create table tmp_kd_bs30_20261223 (
   ,zugferd    varchar2(1)
 );
 
--- Kontrolle: 32479 / 32475 / 8735 / 2847 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
+-- Kontrolle (Importdatei v2): 32479 / 32475 / 8735 / 2850 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
 select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.mail_rech) mail_rech
       ,count(x.leitwegid) leitweg, count(x.idnr) ustid, count(x.refnr) steuernr, count(x.zugferd) zugferd
       ,sum(case when x.idnr = '.' then 1 else 0 end) ustid_punkt
@@ -112,3 +115,14 @@ select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.ma
   from tmp_kd_bs30_20261223 x
   left join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
   left join (select distinct trim(s.schl) schl from t065sch s where s.sart = 'LS') l on l.schl = x.land;
+
+-- Länder prüfen: Excel weicht von SHCWare ab, Ausland neu, Land fehlt oder USt-ID passt nicht zu D (nur lesend)
+select x.adrn, x.name, x.land land_excel, trim(t.land) land_shcware
+      ,trim(t.plz) plz, trim(t.ort) ort, substr(x.idnr, 1, 2) ustid_land
+  from tmp_kd_bs30_20261223 x
+  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+ where (trim(t.land) is not null and nvl(x.land, '#') <> decode(trim(t.land), 'DE', 'D', trim(t.land)))
+    or (trim(t.land) is null and nvl(x.land, '#') <> 'D')
+    or nvl(x.land, '#') in ('RO', 'ZA', 'M')
+    or (x.idnr <> '.' and x.land = 'D' and substr(x.idnr, 1, 2) <> 'DE')
+ order by x.land, x.adrn;
