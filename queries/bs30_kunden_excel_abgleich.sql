@@ -623,3 +623,5 @@ select t.adrn, trim(t.name) name, trim(u.inhalt1) zugferd, trim(x.zugferd) zugfe
                     where w.manr = 30 and w.sart = 'K' and w.adrn = x.adrn and w.persnr = 0
                       and w.kenn = 'K' and w.art = 'INVOIC' and trim(w.nr) is not null)
  order by t.adrn;
+--   Ergebnis 2026-12-23: 325910 (so gewollt) und 28096 (ZUGFeRD J stand schon vorher in SHCWare, Excel ohne Angaben)
+--   -> für 28096 Rechnungsmail nachfragen
