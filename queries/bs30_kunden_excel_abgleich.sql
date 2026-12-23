@@ -181,12 +181,20 @@ select case when v.nr6 is null then 'fehlt' when v.nr6 = '(leer)' then 'leer'
 -- -------------------------------------------------------------------------------------
 -- Schritt 4: Welche Anrede haben die Excel-Kunden heute? (nur lesend)
 -- -------------------------------------------------------------------------------------
-select trim(t.anrs) anrede_heute
-      ,(select max(trim(r.anrd)) from t057anr r where trim(r.anrs) = trim(t.anrs)) bedeutung
-      ,count(*) kunden
-      ,sum(case when x.mail_rech is not null or x.idnr is not null then 1 else 0 end) davon_mit_ustid_o_rechmail
-      ,min(x.name) bsp_name_1, max(x.name) bsp_name_2
-  from tmp_kd_bs30_20261223 x
-  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
- group by trim(t.anrs)
+with a as (
+  select trim(t.anrs) anrs, x.name
+        ,case when x.mail_rech is not null or x.idnr is not null then 1 else 0 end wichtig
+    from tmp_kd_bs30_20261223 x
+    join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+), r as (
+  select trim(s.anrs) anrs, max(trim(s.anrd)) anrd
+    from t057anr s
+   group by trim(s.anrs)
+)
+select a.anrs anrede_heute, r.anrd bedeutung
+      ,count(*) kunden, sum(a.wichtig) mit_ustid_o_rechmail
+      ,min(a.name) bsp_name_1, max(a.name) bsp_name_2
+  from a
+  left join r on r.anrs = a.anrs
+ group by a.anrs, r.anrd
  order by 3 desc;
