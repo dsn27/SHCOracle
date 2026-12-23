@@ -16,7 +16,9 @@
 --           Nicht herleitbar, bleiben wie in der Excel: 28544 (FR, eine Stelle fehlt), 306444 (DK, eine Stelle zu viel).
 --           EMAIL1 der Excel -> T042WKOM ART 'E-MAIL' (Benutzer 2026-12-23), nicht 'email1' wie in Betrieb 70.
 --           Anrede (Excel überall „Firma“) mit übernehmen = T056AD.ANRS 'Fa' (Benutzer 2026-12-23), Schlüsseltabelle T057ANR; Schritt 4.
--- Offen   : - RO und ZA im Länderstamm anlegen; M bei 115702 und leeres Land bei 4 Kunden klären (Liste in Schritt 2)
+-- Offen   : - 99559, 87550: Name in SHCWare ist eine andere Person als in der Excel -> nicht übernehmen, bis geklärt
+--           - 185 Kunden mit Anrede Herr/Frau/Dr.: Vorschlag so lassen (nur leere und unbekannte Kürzel auf 'Fa')
+--           - Land leer bei 28506, 323892 (APO), 361886 (Brit. Jungferninseln), 367066 -> SHCWare unverändert
 --           - Kommentare „ZU TUN“ in der Excel (14 USt-ID, 2 Name): beim Kunden/Kollegen nachfragen
 -- =====================================================================================
 
@@ -157,6 +159,30 @@ select x.adrn, x.name name_excel, trim(t.name) name_shcware
     or x.land in ('RO', 'ZA', 'M')
     or x.land is null
  order by x.adrn;
+--   Ergebnis 2026-12-23: 28 Zeilen; abweichende Namen meist nur Zeichensatz (´), echte Abweichung nur 99559 und 87550.
+--   115702 M = Malta (Swieqi), 27701 RO = Rumänien, 152975 ZA = Südafrika -> Länder im Stamm anlegen:
+
+-- Länder M, RO, ZA anlegen (3 Zeilen, AutoCommit AUS; Prüfung Vorlage: bs_laenderstamm_pruefen.sql Schritt 2)
+insert into t065sch (sart, betr, schl, text1, text2, text3, text4
+                    ,zahl1, zahl2, zahl3, schalt1, schalt2, schalt3, schalt4
+                    ,datum1, datum2, datum3, frei, isocode)
+select p.sart, p.betr, n.schl, n.schl, n.iso2, p.text3, n.name
+      ,p.zahl1, p.zahl2, p.zahl3, p.schalt1, p.schalt2, p.schalt3, p.schalt4
+      ,p.datum1, p.datum2, p.datum3, p.frei, trim(v.id)
+  from (          select 'M' schl, 'MT' iso2, 'Malta' name from dual
+        union all select 'RO',     'RO',      'Rumänien'   from dual
+        union all select 'ZA',     'ZA',      'Südafrika'  from dual) n
+  join t065sch p on p.sart = 'LS' and p.betr = 0 and trim(p.schl) = 'PL'
+  join v000countries v on trim(v.iso_3166_1_alpha_2) = n.iso2
+ where not exists (select 1 from t065sch s
+                    where s.sart = 'LS' and s.betr = 0 and trim(s.schl) = n.schl);
+
+-- Kontrolle: M=MT, RO=RO, ZA=ZA -> commit; sonst rollback;
+select s.recnum, s.schl, s.text2, s.text4, s.isocode, v.iso_3166_1_alpha_2 in_rechnung, v.description iso_land
+  from t065sch s
+  left join v000countries v on trim(v.id) = trim(s.isocode)
+ where s.sart = 'LS' and trim(s.schl) in ('M', 'RO', 'ZA')
+ order by s.schl;
 
 -- Länder prüfen: Excel weicht von SHCWare ab, Ausland neu, Land fehlt oder USt-ID passt nicht zu D (nur lesend)
 select x.adrn, x.name, x.land land_excel, trim(t.land) land_shcware
