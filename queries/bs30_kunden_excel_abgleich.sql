@@ -321,3 +321,57 @@ select '9 T056AD gesamt', 0, 0, count(*), 0, 0, 0, 0
     or (v.x_ref is not null and nvl(v.d_ref, '.') = '.' and v.x_ref <> nvl(v.d_ref, '#'))
     or v.x_land <> nvl(v.d_land, '#') or v.x_anr <> nvl(v.d_anr, '#')
  order by 1;
+--   Ergebnis 2026-12-23 (neu / geändert): E-MAIL 3792/860, INVOIC 2755/25, ZUGFERD 2793/1, LEITWEGID 2735/12 (9x Punkt statt Wert),
+--   USTID 4193/1064 (31x Punkt statt Wert), STEUERNUMMER 2632/352 (nur leer oder '.' wird gefüllt), LAND 29195/178, ANREDE 3837/387.
+--   T056AD zu ändern: 30.149 Kunden, ohne LAND/ANREDE nur 5.698 (jede Änderung wird für DATEV vorgemerkt).
+--   E-MAIL: 860 statt 648 (Schritt 3), weil hier Groß/Klein zählt -> 212 nur andere Schreibweise, beim UPDATE auslassen (lower vergleichen).
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 6: Was genau ändert sich? a) Art der Änderung je Feld, b) Punkt statt Wert und geänderte Leitweg-IDs (nur lesend)
+-- -------------------------------------------------------------------------------------
+with k as (
+  select w.adrn
+        ,max(case when w.art = 'E-MAIL' then trim(w.nr) end)          em
+        ,max(case when upper(w.art) = 'INVOIC' then trim(w.nr) end)   iv
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K'
+   group by w.adrn
+), v as (
+            select 'USTID' feld, trim(x.idnr) x, trim(t.idnr) d, x.adrn
+              from tmp_kd_bs30_20261223 x
+              join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+  union all select 'LEITWEGID', trim(x.leitwegid), trim(t.leitwegid), x.adrn
+              from tmp_kd_bs30_20261223 x
+              join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+  union all select 'E-MAIL', trim(x.mail_kd), k.em, x.adrn
+              from tmp_kd_bs30_20261223 x join k on k.adrn = x.adrn
+  union all select 'INVOIC', trim(x.mail_rech), k.iv, x.adrn
+              from tmp_kd_bs30_20261223 x join k on k.adrn = x.adrn
+), a as (
+  select v.feld, v.adrn
+        ,case when v.x = '.' then '1 Punkt ersetzt echten Wert'
+              when v.d = '.' then '2 echter Wert ersetzt Punkt'
+              when upper(v.x) = upper(v.d) then '3 nur Gross/Klein'
+              when upper(replace(replace(replace(replace(v.x, ' '), '.'), '-'), '/'))
+                 = upper(replace(replace(replace(replace(v.d, ' '), '.'), '-'), '/')) then '4 nur Leer-/Trennzeichen'
+              when v.feld = 'USTID' and upper(v.x) = 'DE' || upper(replace(replace(v.d, ' '), '.')) then '5 heute ohne DE'
+              else '6 wirklich anders' end art
+    from v
+   where v.x <> v.d
+)
+select a.feld, a.art, count(*) kunden, min(a.adrn) bsp_1, max(a.adrn) bsp_2
+  from a
+ group by a.feld, a.art
+ order by a.feld, a.art;
+
+select x.adrn, x.name, 'USTID' feld, trim(t.idnr) heute, trim(x.idnr) excel
+  from tmp_kd_bs30_20261223 x
+  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+ where trim(x.idnr) = '.' and trim(t.idnr) <> '.'
+union all
+select x.adrn, x.name, 'LEITWEGID', trim(t.leitwegid), trim(x.leitwegid)
+  from tmp_kd_bs30_20261223 x
+  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+ where trim(x.leitwegid) <> trim(t.leitwegid)
+ order by 3, 1;
