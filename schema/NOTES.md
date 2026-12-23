@@ -99,7 +99,9 @@ je Mandant ein Schema.
   - KommKz `TELKZ = 'E'` bei `email1` und `INVOIC` immer setzen (war bei `email1` durchgehend leer).
   - Es gibt `email1`-Zeilen mit leerer `NR` (rund 340) → vorhandene Zeile per `UPDATE` füllen, nur fehlende `INSERT`en.
   - Kreditorennummer der Excel = `T056AD.KULI`. Regeln des Benutzers: vorhandene Steuernummern (`REFNR`) nie ersetzen, führende
-    Nullen behalten, Deutschland = `D`; `.` ist bei Leitweg-ID/Steuernummer ein gewollter Wert, bei der USt-ID leer lassen.
+    Nullen behalten, Deutschland = `D`; `.` ist überall ein gewollter Wert und wird übernommen,
+    **auch bei der USt-ID** (Benutzer 2026-12-22, bestätigt 2026-12-23). In Betrieb 70 wurden 1.521 Punkte bei `IDNR` auf
+    Vorschlag von Claude trotzdem geleert (Schritt 9a) – Nachtrag offen.
   - `IDNR` enthielt vereinzelt Werte mit führendem Tabulator (`trim()` entfernt ihn nicht).
 - **Länderstamm `T065SCH`, `SART = 'LS'`** (`BS`, geprüft und bereinigt 2026-12-22, `queries/bs_laenderstamm_pruefen.sql`):
   `SCHL` = Kürzel in `T056AD.LAND`, `TEXT4` = Name, `TEXT2` = zweistelliger ISO-Code, `ISOCODE` = **dreistelliger** ISO-Code

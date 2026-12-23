@@ -7,6 +7,8 @@
 -- Excel   : 32.479 Kunden (Anrede überall „Firma“), 22.708 davon ohne jede Angabe außer Name/Land. Gefüllt: EMAIL1 8.735,
 --           MAIL_INVOIC 2.847, LEITWEG_ID 2.875 (2.824 '.'), UST_IDNR 6.666 (1.201 '.'), STEUERNUMMER 3.743 (2.384 '.'),
 --           Z_ZUGFERD 2.850 (2.831 J, 19 N). Alle Mailadressen formal in Ordnung.
+-- Regeln  : wie Betrieb 70: '.' ist ein echter Wert und wird übernommen, AUCH bei der USt-ID (Benutzer 2026-12-23);
+--           vorhandene Steuernummern nie ersetzen, leere Zellen löschen nichts, KommKz immer 'E'.
 -- Offen   : - Länderkürzel, die nicht im Länderstamm stehen: B, DK, I, E, P, S, IRL, CN, BG, CDN (Umsetzung wie am 2026-12-22),
 --             ohne Eintrag im Stamm: RO, ZA, M. Land nicht blind übernehmen (P bei 129196 = Polen).
 --           - 14 Kommentare „ZU TUN“ bei USt-ID, 2 beim Namen; 14 USt-IDs mit falschem Format

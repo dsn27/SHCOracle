@@ -22,8 +22,10 @@
 --           Vorhandene Steuernummern (REFNR, außer '.') NIE ersetzen, führende Nullen behalten, Land Deutschland
 --           = 'D' statt 'DE' (Benutzer 2026-12-22) -> Schritt 7 bereinigt die Hilfstabelle entsprechend.
 -- Entschieden: leere Excel-Zellen (Mail, Kreditor) lassen den SHCWare-Wert unverändert; 'E-MAIL' (422) bleibt stehen;
---           '.' bei der USt-ID wird geleert (9a, sonst steht er in der E-Rechnung); Länderkürzel siehe 9b und
+--           Länderkürzel siehe 9b und
 --           queries/bs_laenderstamm_pruefen.sql.
+-- KORREKTUR 2026-12-23: 9a (Punkt bei USt-ID leeren) widerspricht der Regel des Benutzers, '.' gilt auch für die USt-ID.
+--           9a künftig weglassen. In Betrieb 70 fehlen dadurch 1.521 Punkte in IDNR (Nachtrag noch nicht beauftragt).
 -- =====================================================================================
 
 
