@@ -106,6 +106,24 @@ create table tmp_kd_bs30_20261223 (
   ,zugferd    varchar2(1)
 );
 
+-- Import 2026-12-23: 32.479 Zeilen, aber erste Fassung der Datei (MAIL_RECH 2847) -> Korrekturen nachziehen, danach = v3
+-- USt-IDs (9 Zeilen)
+update tmp_kd_bs30_20261223 x
+   set x.idnr = decode(x.adrn, '113374', 'ATU52030001',  '27496',  'BE0418467896'
+                             , '27498',  'BE0418467896', '27730',  'BE0451589141'
+                             , '29573',  'BE0407651012', '28361',  'GB532400200'
+                             , '28410',  'IT00227620937', '358715', 'IE4695141J'
+                             , '366389', 'CHE108114748')
+ where x.adrn in ('113374', '27496', '27498', '27730', '29573', '28361', '28410', '358715', '366389');
+
+-- ZUGFeRD ohne Rechnungsmail: Adresse aus EMAIL1 (2 Zeilen)
+update tmp_kd_bs30_20261223 x
+   set x.mail_rech = x.mail_kd
+ where x.adrn in ('348172', '370977')
+   and x.mail_rech is null;
+
+commit;
+
 -- Kontrolle (Importdatei v3): 32479 / 32475 / 8735 / 2849 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
 select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.mail_rech) mail_rech
       ,count(x.leitwegid) leitweg, count(x.idnr) ustid, count(x.refnr) steuernr, count(x.zugferd) zugferd
