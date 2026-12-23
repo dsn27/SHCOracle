@@ -9,8 +9,9 @@
 --           Z_ZUGFERD 2.850 (2.831 J, 19 N). Alle Mailadressen formal in Ordnung.
 -- Regeln  : wie Betrieb 70: '.' ist ein echter Wert und wird übernommen, AUCH bei der USt-ID (Benutzer 2026-12-23);
 --           vorhandene Steuernummern nie ersetzen, leere Zellen löschen nichts, KommKz immer 'E'.
---           ZUGFeRD 'J' ohne Rechnungsmail: immer EMAIL1 als INVOIC nehmen (Benutzer 2026-12-23) -> 325910, 348172, 370977.
--- Korrigiert (Importdatei v2): 44 Länderkürzel; 9 USt-IDs: 113374, 27496, 27498, 27730, 29573 (fehlende Stelle), 28361 (BG -> GB),
+--           ZUGFeRD 'J' ohne Rechnungsmail: immer EMAIL1 als INVOIC nehmen (Benutzer 2026-12-23) -> 348172, 370977.
+--           Ausnahme 325910: KEINE INVOIC anlegen (EMAIL1 gehört zu fremder Domain; Benutzer 2026-12-23), ZUGFeRD bleibt J.
+-- Korrigiert (Importdatei v3): 44 Länderkürzel; 9 USt-IDs: 113374, 27496, 27498, 27730, 29573 (fehlende Stelle), 28361 (BG -> GB),
 --           28410 (PI -> IT), 366389 (CH -> CHE), 358715 (IE, Prüfbuchstabe J ergänzt). Prüfziffer aller 5.374 DE-Nummern ist gültig.
 --           Nicht herleitbar, bleiben wie in der Excel: 28544 (FR, eine Stelle fehlt), 306444 (DK, eine Stelle zu viel).
 -- Offen   : - Mail-Art für EMAIL1: 'E-MAIL' (Folge 6) oder 'email1'
@@ -105,7 +106,7 @@ create table tmp_kd_bs30_20261223 (
   ,zugferd    varchar2(1)
 );
 
--- Kontrolle (Importdatei v2): 32479 / 32475 / 8735 / 2850 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
+-- Kontrolle (Importdatei v3): 32479 / 32475 / 8735 / 2849 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
 select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.mail_rech) mail_rech
       ,count(x.leitwegid) leitweg, count(x.idnr) ustid, count(x.refnr) steuernr, count(x.zugferd) zugferd
       ,sum(case when x.idnr = '.' then 1 else 0 end) ustid_punkt
