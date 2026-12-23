@@ -16,8 +16,8 @@
 --           Nicht herleitbar, bleiben wie in der Excel: 28544 (FR, eine Stelle fehlt), 306444 (DK, eine Stelle zu viel).
 --           EMAIL1 der Excel -> T042WKOM ART 'E-MAIL' (Benutzer 2026-12-23), nicht 'email1' wie in Betrieb 70.
 --           Anrede (Excel überall „Firma“) mit übernehmen = T056AD.ANRS 'Fa' (Benutzer 2026-12-23), Schlüsseltabelle T057ANR; Schritt 4.
--- Offen   : - 99559, 87550: Name in SHCWare ist eine andere Person als in der Excel -> nicht übernehmen, bis geklärt
---           - 185 Kunden mit Anrede Herr/Frau/Dr.: Vorschlag so lassen (nur leere und unbekannte Kürzel auf 'Fa')
+--           99559, 87550 NICHT übernehmen: in SHCWare steht ein anderer Kunde als in der Excel (Benutzer 2026-12-23).
+-- Offen   : - 185 Kunden mit Anrede Herr/Frau/Dr.: Vorschlag so lassen (nur leere und unbekannte Kürzel auf 'Fa')
 --           - Land leer bei 28506, 323892 (APO), 361886 (Brit. Jungferninseln), 367066 -> SHCWare unverändert
 --           - Kommentare „ZU TUN“ in der Excel (14 USt-ID, 2 Name): beim Kunden/Kollegen nachfragen
 -- =====================================================================================
@@ -183,6 +183,10 @@ select s.recnum, s.schl, s.text2, s.text4, s.isocode, v.iso_3166_1_alpha_2 in_re
   left join v000countries v on trim(v.id) = trim(s.isocode)
  where s.sart = 'LS' and trim(s.schl) in ('M', 'RO', 'ZA')
  order by s.schl;
+
+-- 99559 und 87550 herausnehmen (2 Zeilen); danach 32477 Zeilen, LAND 32473, MAIL_KD 8734, USTID 6665, übrige Zahlen gleich
+delete from tmp_kd_bs30_20261223 where adrn in ('99559', '87550');
+commit;
 
 -- Länder prüfen: Excel weicht von SHCWare ab, Ausland neu, Land fehlt oder USt-ID passt nicht zu D (nur lesend)
 select x.adrn, x.name, x.land land_excel, trim(t.land) land_shcware
