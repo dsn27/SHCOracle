@@ -25,7 +25,7 @@
 --           Länderkürzel siehe 9b und
 --           queries/bs_laenderstamm_pruefen.sql.
 -- KORREKTUR 2026-12-23: 9a (Punkt bei USt-ID leeren) widerspricht der Regel des Benutzers, '.' gilt auch für die USt-ID.
---           9a künftig weglassen. In Betrieb 70 fehlen dadurch 1.521 Punkte in IDNR (Nachtrag noch nicht beauftragt).
+--           9a künftig weglassen. In Betrieb 70 fehlen dadurch 1.521 Punkte in IDNR (Nachtrag: Schritt 12, beauftragt 2026-12-23).
 -- =====================================================================================
 
 
@@ -581,3 +581,32 @@ select (select count(*) from t056ad t
       ,(select count(*) from t337infp u
          where u.manr = 70 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG')  zugferd
   from dual;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 12: Punkte bei der USt-ID wieder eintragen (Nachtrag zu 9a, beauftragt 2026-12-23)
+--   In der Excel war keine USt-ID leer -> IDNR leer in der Hilfstabelle = genau die 1.521 Punkte. Nur heute leere Felder füllen.
+-- -------------------------------------------------------------------------------------
+-- 12a) Sicherung (2766 Zeilen)
+create table t056ad_bak_20261223_70 as
+select t.* from t056ad t
+ where t.manr = 70 and t.sart = 'K'
+   and exists (select 1 from tmp_kd_mhc_20261222 x where x.adrn = t.adrn);
+
+-- 12b) Änderung (AutoCommit AUS; erwartet 1521 Zeilen)
+update t056ad t
+   set t.idnr = '.'
+ where t.manr = 70 and t.sart = 'K'
+   and trim(t.idnr) is null
+   and exists (select 1 from tmp_kd_mhc_20261222 x
+                where x.adrn = t.adrn and trim(x.idnr) is null);
+
+-- 12c) Kontrolle: 2766 / 1521 / 1521 / 0 / 0 -> commit; sonst rollback;
+select count(*) kunden
+      ,sum(case when nvl(trim(t.idnr), '#') <> nvl(trim(b.idnr), '#') then 1 else 0 end)              geaendert
+      ,sum(case when trim(t.idnr) = '.' then 1 else 0 end)                                            ustid_punkt
+      ,sum(case when trim(t.idnr) is null then 1 else 0 end)                                          ustid_leer
+      ,sum(case when trim(b.idnr) is not null and trim(b.idnr) <> nvl(trim(t.idnr), '#') then 1 else 0 end) nummer_ersetzt
+  from tmp_kd_mhc_20261222 x
+  join t056ad t on t.manr = 70 and t.sart = 'K' and t.adrn = x.adrn
+  join t056ad_bak_20261223_70 b on b.manr = t.manr and b.sart = t.sart and b.adrn = t.adrn;
