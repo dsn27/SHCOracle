@@ -568,3 +568,45 @@ select e.art, count(*) soll
  where e.wert is not null
  group by e.art
  order by e.art;
+--   Ergebnis 2026-12-23: 8734/8734, 2849/2849, 2850/2850, sonst 0 -> wie erwartet
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 10: Endkontrolle in einem NEUEN SQL-Fenster (eigene Sitzung = sieht nur bestätigte Daten)
+--   erwartet: 30149 / 8734 / 2849 / 2850 / 4 / 0 / 1 (325910, so gewollt)
+-- -------------------------------------------------------------------------------------
+with x as (
+  select h.adrn, trim(h.mail_kd) em, trim(h.mail_rech) iv, trim(h.zugferd) zug
+        ,trim(t.land) land, trim(t.leitwegid) leit, trim(t.idnr) idnr, trim(t.refnr) ref, trim(t.anrs) anrs
+        ,trim(b.land) b_land, trim(b.leitwegid) b_leit, trim(b.idnr) b_idnr, trim(b.refnr) b_ref, trim(b.anrs) b_anrs
+    from tmp_kd_bs30_20261223 h
+    join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = h.adrn
+    join t056ad_bak_20261223 b on b.manr = t.manr and b.sart = t.sart and b.adrn = t.adrn
+), m as (
+  select w.adrn, max(decode(w.art, 'E-MAIL', trim(w.nr))) em, max(decode(w.art, 'INVOIC', trim(w.nr))) iv
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K' and w.art in ('E-MAIL', 'INVOIC')
+   group by w.adrn
+), u as (
+  select i.adrn, trim(i.inhalt1) zug
+    from t337infp i
+   where i.manr = 30 and i.sart = 'KND' and i.sart56 = 'K' and i.infokz = 'ZUG'
+), l as (
+  select distinct trim(s.schl) schl
+    from t065sch s
+    join v000countries v on trim(v.id) = trim(s.isocode)
+   where s.sart = 'LS'
+)
+select sum(case when nvl(x.land, '#') <> nvl(x.b_land, '#') or nvl(x.leit, '#') <> nvl(x.b_leit, '#')
+                  or nvl(x.idnr, '#') <> nvl(x.b_idnr, '#') or nvl(x.ref, '#')  <> nvl(x.b_ref, '#')
+                  or nvl(x.anrs, '#') <> nvl(x.b_anrs, '#') then 1 else 0 end)                 stamm_geaendert
+      ,sum(case when lower(x.em) = lower(m.em) then 1 else 0 end)                              e_mail
+      ,sum(case when lower(x.iv) = lower(m.iv) then 1 else 0 end)                              invoic
+      ,sum(case when x.zug = u.zug then 1 else 0 end)                                          zugferd
+      ,sum(case when x.land is null then 1 else 0 end)                                         ohne_land
+      ,sum(case when x.land is not null and l.schl is null then 1 else 0 end)                  land_ungueltig
+      ,sum(case when u.zug = 'J' and m.iv is null then 1 else 0 end)                           zugferd_ohne_rechmail
+  from x
+  left join m on m.adrn = x.adrn
+  left join u on u.adrn = x.adrn
+  left join l on l.schl = x.land;
