@@ -202,6 +202,8 @@ select x.adrn, x.name, x.land land_excel, trim(t.land) land_shcware
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 3: In welcher FOLGE steht die Kundenmail 'E-MAIL' heute? (nur lesend; FOLGE gehört zum PK, 0 und 6 kommen vor)
+--   Ergebnis 2026-12-23 (FOLGE 6 / FOLGE 0): gleich/fehlt 3913, fehlt/fehlt 3443 (davon 1 mit anderer Folge), anders/fehlt 607, fehlt/gleich 380,
+--   fehlt/leer 349, fehlt/anders 41, leer/fehlt 1 = 8734. Niemand hat beide Folgen -> vorhandene Zeile ändern (Folge bleibt), sonst FOLGE 6 neu.
 -- -------------------------------------------------------------------------------------
 with m as (
   select w.adrn
@@ -252,3 +254,70 @@ select a.anrs anrede_heute, r.anrd bedeutung
   left join r on r.anrs = a.anrs
  group by a.anrs, r.anrd
  order by 3 desc;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 5: Vorschau je Feld (nur lesend)
+-- -------------------------------------------------------------------------------------
+with em as (
+  select w.adrn, count(*) anz, max(trim(w.nr)) nr
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K' and w.art = 'E-MAIL'
+   group by w.adrn
+), iv as (
+  select w.adrn, count(*) anz, max(trim(w.nr)) nr
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K' and upper(w.art) = 'INVOIC'
+   group by w.adrn
+), v as (
+  select x.adrn
+        ,trim(x.mail_kd)   x_em,   em.nr             d_em
+        ,trim(x.mail_rech) x_iv,   iv.nr             d_iv
+        ,trim(x.leitwegid) x_leit, trim(t.leitwegid) d_leit
+        ,trim(x.idnr)      x_idnr, trim(t.idnr)      d_idnr
+        ,trim(x.refnr)     x_ref,  trim(t.refnr)     d_ref
+        ,trim(x.zugferd)   x_zug,  trim(u.inhalt1)   d_zug
+        ,trim(x.land)      x_land, trim(t.land)      d_land
+        ,case when upper(trim(t.anrs)) in ('HE', 'HR', 'FR', 'HD', 'FD', 'FH', 'HF') then null
+              else 'Fa' end x_anr, trim(t.anrs) d_anr
+    from tmp_kd_bs30_20261223 x
+    join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+    left join em on em.adrn = x.adrn
+    left join iv on iv.adrn = x.adrn
+    left join t337infp u on u.manr = 30 and u.sart = 'KND' and u.sart56 = 'K'
+                        and u.infokz = 'ZUG' and u.adrn = x.adrn
+), w as (
+            select '1 E-MAIL'       feld, x_em   x, d_em   d from v
+  union all select '2 INVOIC'       feld, x_iv   x, d_iv   d from v
+  union all select '3 ZUGFERD'      feld, x_zug  x, d_zug  d from v
+  union all select '4 LEITWEGID'    feld, x_leit x, d_leit d from v
+  union all select '5 USTID'        feld, x_idnr x, d_idnr d from v
+  union all select '6 STEUERNUMMER' feld, x_ref  x, d_ref  d from v
+  union all select '7 LAND'         feld, x_land x, d_land d from v
+  union all select '8 ANREDE'       feld, x_anr  x, d_anr  d from v
+)
+select w.feld
+      ,sum(case when w.x is not null and w.d is null then 1 else 0 end)                      neu
+      ,sum(case when w.x = '.' and w.d is null then 1 else 0 end)                            davon_punkt
+      ,sum(case when w.x <> w.d then 1 else 0 end)                                           geaendert
+      ,sum(case when w.x = '.' and w.d <> '.' then 1 else 0 end)                             punkt_statt_wert
+      ,sum(case when w.x <> w.d and w.d = '.' then 1 else 0 end)                             wert_statt_punkt
+      ,sum(case when w.x is null and w.d is not null then 1 else 0 end)                      excel_leer_bleibt
+      ,sum(case when w.x = w.d or (w.x is null and w.d is null) then 1 else 0 end)           unveraendert
+  from w
+ group by w.feld
+union all
+select '9 LAND nur DE -> D', 0, 0, count(*), 0, 0, 0, 0
+  from v where v.x_land = 'D' and v.d_land = 'DE'
+union all
+select '9 T056AD ohne LAND/ANREDE', 0, 0, count(*), 0, 0, 0, 0
+  from v
+ where v.x_leit <> nvl(v.d_leit, '#') or v.x_idnr <> nvl(v.d_idnr, '#')
+    or (v.x_ref is not null and nvl(v.d_ref, '.') = '.' and v.x_ref <> nvl(v.d_ref, '#'))
+union all
+select '9 T056AD gesamt', 0, 0, count(*), 0, 0, 0, 0
+  from v
+ where v.x_leit <> nvl(v.d_leit, '#') or v.x_idnr <> nvl(v.d_idnr, '#')
+    or (v.x_ref is not null and nvl(v.d_ref, '.') = '.' and v.x_ref <> nvl(v.d_ref, '#'))
+    or v.x_land <> nvl(v.d_land, '#') or v.x_anr <> nvl(v.d_anr, '#')
+ order by 1;
