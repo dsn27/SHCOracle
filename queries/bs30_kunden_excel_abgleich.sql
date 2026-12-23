@@ -202,6 +202,8 @@ select case when v.nr6 is null then 'fehlt' when v.nr6 = '(leer)' then 'leer'
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 4: Welche Anrede haben die Excel-Kunden heute? (nur lesend)
+--   Ergebnis 2026-12-23: Fa 28.070; ohne Bedenken auf 'Fa' (4.224): leer 3.837, AH 212, Fi 122, FA 39, AU 5, F 3, fa 3, 12 2, Me 1
+--   (alle ohne Eintrag in T057ANR). Personen (185): He 113, Fr 35, HD 16, FD 10, Hr 5, FR 3, HE 2, FH 1 -> Entscheidung Benutzer offen.
 -- -------------------------------------------------------------------------------------
 with a as (
   select trim(t.anrs) anrs, x.name
