@@ -445,3 +445,47 @@ union all select '5 Kunden mit mehreren ' || d.art, count(*)
                   having count(*) > 1) d
            group by d.art
  order by 1;
+--   Ergebnis 2026-12-23: T056AD 32477, T042WKOM 8358, T337INFP 60, Länder 3, keine doppelten Mailzeilen
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 8: Kundenstamm T056AD schreiben (AutoCommit AUS; erwartet 30149 Zeilen). Ein UPDATE für alle Felder (Trigger, DATEV).
+--   Leere Excel-Zellen ändern nichts; Steuernummer nur wenn leer oder '.'; Anrede 'Fa' außer bei Herr/Frau/Dr.
+-- -------------------------------------------------------------------------------------
+update t056ad t
+   set (t.leitwegid, t.idnr, t.refnr, t.land, t.anrs) =
+       (select nvl(trim(x.leitwegid), t.leitwegid)
+              ,nvl(trim(x.idnr), t.idnr)
+              ,case when nvl(trim(t.refnr), '.') = '.' then nvl(trim(x.refnr), t.refnr) else t.refnr end
+              ,nvl(trim(x.land), t.land)
+              ,case when upper(trim(t.anrs)) in ('HE', 'HR', 'FR', 'HD', 'FD', 'FH', 'HF') then t.anrs else 'Fa' end
+          from tmp_kd_bs30_20261223 x
+         where x.adrn = t.adrn)
+ where t.manr = 30 and t.sart = 'K'
+   and exists (select 1 from tmp_kd_bs30_20261223 x
+                where x.adrn = t.adrn
+                  and (   trim(x.leitwegid) <> nvl(trim(t.leitwegid), '#')
+                       or trim(x.idnr)      <> nvl(trim(t.idnr), '#')
+                       or (nvl(trim(t.refnr), '.') = '.' and trim(x.refnr) <> nvl(trim(t.refnr), '#'))
+                       or trim(x.land)      <> nvl(trim(t.land), '#')
+                       or (nvl(upper(trim(t.anrs)), '#') not in ('HE', 'HR', 'FR', 'HD', 'FD', 'FH', 'HF')
+                           and nvl(trim(t.anrs), '#') <> 'Fa')));
+
+-- Kontrolle: 32477 / 30149 / 0 / 0 / 0 / 0 / 0 / 183 / 0 -> commit; sonst rollback;
+select count(*) kunden
+      ,sum(case when nvl(trim(t.leitwegid), '#') <> nvl(trim(b.leitwegid), '#')
+                  or nvl(trim(t.idnr), '#')      <> nvl(trim(b.idnr), '#')
+                  or nvl(trim(t.refnr), '#')     <> nvl(trim(b.refnr), '#')
+                  or nvl(trim(t.land), '#')      <> nvl(trim(b.land), '#')
+                  or nvl(trim(t.anrs), '#')      <> nvl(trim(b.anrs), '#') then 1 else 0 end)       geaendert
+      ,sum(case when trim(x.leitwegid) <> nvl(trim(t.leitwegid), '#') then 1 else 0 end)            leitweg_abw
+      ,sum(case when trim(x.idnr)      <> nvl(trim(t.idnr), '#')      then 1 else 0 end)            ustid_abw
+      ,sum(case when trim(x.refnr) is not null and trim(t.refnr) is null then 1 else 0 end)         steuernr_fehlt
+      ,sum(case when trim(b.refnr) <> '.' and trim(b.refnr) <> nvl(trim(t.refnr), '#') then 1 else 0 end) steuernr_ersetzt
+      ,sum(case when trim(x.land)      <> nvl(trim(t.land), '#')      then 1 else 0 end)            land_abw
+      ,sum(case when nvl(trim(t.anrs), '#') <> 'Fa' then 1 else 0 end)                              anrede_nicht_fa
+      ,sum(case when (trim(x.leitwegid) is null and trim(b.leitwegid) <> nvl(trim(t.leitwegid), '#'))
+                  or (trim(x.idnr) is null and trim(b.idnr) <> nvl(trim(t.idnr), '#')) then 1 else 0 end) wert_verloren
+  from tmp_kd_bs30_20261223 x
+  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+  join t056ad_bak_20261223 b on b.manr = t.manr and b.sart = t.sart and b.adrn = t.adrn;
