@@ -106,12 +106,18 @@ je Mandant ein Schema.
 - **`BS` Betrieb 30 – Kundenstamm** (geprüft 2026-12-23): 195.517 Kunden (1.620 inaktiv), überwiegend Privatkunden; Firmen meist
   `ANRS = 'Fa'` (rund 29.000). Kundenmail = `ART = 'E-MAIL'`, `FOLGE` 6 (rund 25.000), daneben 85.021 leere Zeilen mit `FOLGE` 0; die Art
   `email1` gibt es hier nicht. Rechnungsmail `INVOIC` (`FOLGE` 13) und ZUGFeRD (`ZUG`, `J`/`N`) wie Betrieb 70.
+  - Gepflegt 2026-12-23 aus der Excel (32.477 Kunden, 30.149 im Stamm geändert), Ablauf in `queries/bs30_kunden_excel_abgleich.sql`.
+    `FOLGE` gehört zum PK von `T042WKOM` → vorhandene Zeile ändern (Folge 0, 3, 6, 7 kommen vor), sonst entsteht ein zweiter Eintrag.
+  - Mailadressen ohne Groß/Klein vergleichen (`lower`), USt-IDs ohne Leer-/Trennzeichen: 939 von 1.064 Abweichungen waren nur Schreibweise.
+  - Anrede: `T056AD.ANRS` → `T057ANR.ANRS` (geprüft; `Fa` Firma, `He` Herr, `Fr` Frau, `HD`/`FD` Herr/Frau Dr., `FH` Frau und Herr).
+    Viele Kürzel im Bestand (`AH`, `Fi`, `FA`, `AU` …) stehen nicht in `T057ANR`. Groß/Klein zählt.
+  - `T042WKOM` hat in `BS` keinen DATEV-Trigger (anders als `SHC`): Mailänderungen werden nicht für DATEV vorgemerkt.
 - **Länderstamm `T065SCH`, `SART = 'LS'`** (`BS`, geprüft und bereinigt 2026-12-22, `queries/bs_laenderstamm_pruefen.sql`):
   `SCHL` = Kürzel in `T056AD.LAND`, `TEXT4` = Name, `TEXT2` = zweistelliger ISO-Code, `ISOCODE` = **dreistelliger** ISO-Code
   (`V000COUNTRIES.ID`, z.B. `BEL`; Vorgabe Benutzer). Steht nur unter `BETR = 0`, gilt also für alle Betriebe des Schemas.
   - Kürzel sind nicht durchgehend ISO: `A`, `L`, `F`, `H`, `G` (Griechenland), `C` (China), `SW` (Schweden), `DAN`, `FIN`, `PO`
     (Portugal), `ESP`, `ID` (Indien), `SL` (Slowenien, ISO `SI`), `USA`. `D` und `DE` sind gleich hinterlegt.
-  - 2026-12-22: `LT`, `HR`, `EE`, `SL`, `IRAN`, `KAZ` angelegt, `ISOCODE` aller 48 Länder dreistellig, 193 falsche Kürzel in
+  - 2026-12-22: `LT`, `HR`, `EE`, `SL`, `IRAN`, `KAZ` angelegt (2026-12-23 auch `M`, `RO`, `ZA`, jetzt 51), `ISOCODE` aller Länder dreistellig, 193 falsche Kürzel in
     Betrieb 30 berichtigt (`De`, `d`, `009`, `Polen` …). `T056AD.LAND` ist ein Freitextfeld ohne Prüfung gegen den Stamm
     → Prüfabfrage (Schritt 1/3) bei Bedarf wiederholen. **`HS`, `SHC`, `SLDV` noch nicht geprüft.**
   - Beim Zuordnen nicht nur nach dem Kürzel gehen, sondern PLZ/Ort ansehen (`P` war Polen, `S` zweimal Deutschland, `Austr` Wien).

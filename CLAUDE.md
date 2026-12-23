@@ -83,7 +83,8 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
 - **Länderstamm** `T065SCH` `SART='LS'`: `T056AD.LAND` = `SCHL` (Groß/Klein zählt), `ISOCODE` muss **dreistellig** sein; fehlt das
   Kürzel, steht kein Land in der E-Rechnung. `BS` am 2026-12-22 bereinigt (`queries/bs_laenderstamm_pruefen.sql`), `HS`/`SHC`/`SLDV` offen.
 - **Massenänderung `T056AD`:** jede geänderte Zeile wird per Trigger für DATEV vorgemerkt → nur echte Änderungen, ein `UPDATE`
-  für alle Felder. Stammdatenpflege `BS` Betrieb 70 aus Excel: `queries/bs70_kunden_excel_abgleich.sql`.
+  für alle Felder. Stammdatenpflege `BS` aus Excel: `queries/bs70_kunden_excel_abgleich.sql`,
+  `queries/bs30_kunden_excel_abgleich.sql` (beide ausgeführt; Kundenmail in 30 = `E-MAIL`, in 70 = `email1`).
 - **User-Exits** (Programm SHC471U): Tabelle `T471UEXIT` (PL/SQL je Exit, ohne `MANR`), Code greift auf
   Package-Variablen wie `shc_ab001.row_t081auk` zu; der Package-Quelltext ist über `ALL_SOURCE` lesbar.
   Vorgehen in `queries/userexit_analyse.sql`, Details in `NOTES.md`, Abschnitt „User-Exits“.

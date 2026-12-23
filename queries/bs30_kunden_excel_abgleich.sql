@@ -2,7 +2,7 @@
 -- Zweck   : Kundenstamm Betrieb 30 aus der Excel „BSM_Master_final_3“ pflegen (Mail, E-Rechnungs-Adresse, Leitweg-ID,
 --           USt-ID, Steuernummer, Land, ZUGFeRD)
 -- Mandant : BS, NUR MANR = 30. Betrieb 70 hat dieselben Kundennummern für ANDERE Kunden -> MANR = 30 nie weglassen!
--- Status  : in Arbeit seit 2026-12-23; Schritt 1 ausgeführt, Schritt 2 (Hilfstabelle) noch nicht
+-- Status  : abgeschlossen 2026-12-23 (Endkontrolle Schritt 10 ok). Danach TMP_KD_BS30_20261223 löschen, *_BAK_20261223 einige Wochen behalten.
 -- Vorlage : queries/bs70_kunden_excel_abgleich.sql (gleicher Ablauf, Betrieb 70)
 -- Excel   : 32.479 Kunden (Anrede überall „Firma“), 22.708 davon ohne jede Angabe außer Name/Land. Gefüllt: EMAIL1 8.735,
 --           MAIL_INVOIC 2.847, LEITWEG_ID 2.875 (2.824 '.'), UST_IDNR 6.666 (1.201 '.'), STEUERNUMMER 3.743 (2.384 '.'),
@@ -18,8 +18,8 @@
 --           Anrede (Excel überall „Firma“) mit übernehmen = T056AD.ANRS 'Fa' (Benutzer 2026-12-23), Schlüsseltabelle T057ANR; Schritt 4.
 --           99559, 87550 NICHT übernehmen: in SHCWare steht ein anderer Kunde als in der Excel (Benutzer 2026-12-23).
 --           Bestätigt nach Durchsicht der Liste (Benutzer 2026-12-23): '.' in der Excel überschreibt auch vorhandene USt-IDs (31) und Leitweg-IDs (9).
--- Offen   : - 185 Kunden mit Anrede Herr/Frau/Dr.: Vorschlag so lassen (nur leere und unbekannte Kürzel auf 'Fa')
---           - Land leer bei 28506, 323892 (APO), 361886 (Brit. Jungferninseln), 367066 -> SHCWare unverändert
+--           Anrede Herr/Frau/Dr. (183 Kunden) bleibt, nur leere und unbekannte Kürzel wurden 'Fa'.
+-- Offen   : - Land leer bei 28506, 323892 (APO), 361886 (Brit. Jungferninseln), 367066 -> SHCWare unverändert
 --           - Kommentare „ZU TUN“ in der Excel (14 USt-ID, 2 Name): beim Kunden/Kollegen nachfragen
 -- =====================================================================================
 
@@ -610,3 +610,16 @@ select sum(case when nvl(x.land, '#') <> nvl(x.b_land, '#') or nvl(x.leit, '#') 
   left join m on m.adrn = x.adrn
   left join u on u.adrn = x.adrn
   left join l on l.schl = x.land;
+--   Ergebnis 2026-12-23: 30149 / 8734 / 2849 / 2850 / 4 / 0 / 2 -> wie erwartet, nur ein ZUGFeRD-Kunde mehr ohne Rechnungsmail:
+
+-- Wer hat ZUGFeRD J, aber keine Rechnungsmail? (nur lesend; erwartet 2 Zeilen, eine davon 325910)
+select t.adrn, trim(t.name) name, trim(u.inhalt1) zugferd, trim(x.zugferd) zugferd_excel
+      ,trim(x.mail_kd) mail_excel, trim(x.mail_rech) rechmail_excel
+  from tmp_kd_bs30_20261223 x
+  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+  join t337infp u on u.manr = 30 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG' and u.adrn = x.adrn
+ where trim(u.inhalt1) = 'J'
+   and not exists (select 1 from t042wkom w
+                    where w.manr = 30 and w.sart = 'K' and w.adrn = x.adrn and w.persnr = 0
+                      and w.kenn = 'K' and w.art = 'INVOIC' and trim(w.nr) is not null)
+ order by t.adrn;
