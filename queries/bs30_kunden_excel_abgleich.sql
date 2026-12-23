@@ -14,8 +14,8 @@
 -- Korrigiert (Importdatei v3): 44 Länderkürzel; 9 USt-IDs: 113374, 27496, 27498, 27730, 29573 (fehlende Stelle), 28361 (BG -> GB),
 --           28410 (PI -> IT), 366389 (CH -> CHE), 358715 (IE, Prüfbuchstabe J ergänzt). Prüfziffer aller 5.374 DE-Nummern ist gültig.
 --           Nicht herleitbar, bleiben wie in der Excel: 28544 (FR, eine Stelle fehlt), 306444 (DK, eine Stelle zu viel).
--- Offen   : - Mail-Art für EMAIL1: 'E-MAIL' (Folge 6) oder 'email1'
---           - RO und ZA im Länderstamm anlegen; M bei 115702 und leeres Land bei 4 Kunden klären (Liste in Schritt 2)
+--           EMAIL1 der Excel -> T042WKOM ART 'E-MAIL' (Benutzer 2026-12-23), nicht 'email1' wie in Betrieb 70.
+-- Offen   : - RO und ZA im Länderstamm anlegen; M bei 115702 und leeres Land bei 4 Kunden klären (Liste in Schritt 2)
 --           - Kommentare „ZU TUN“ in der Excel (14 USt-ID, 2 Name): beim Kunden/Kollegen nachfragen
 -- =====================================================================================
 
@@ -26,7 +26,7 @@
 --   REFNR 1.032 gefüllt, 94 Punkte; LEITWEGID 49 gefüllt, 100 Punkte. INVOIC 97 (Folge 13; 4 davon mit falschem KommKz).
 --   ZUGFeRD: T337INFP 'ZUG' J/N, 60 Einträge. T679ERK: 122 M, 81 XR.
 --   Mail am Kunden: ART 'E-MAIL', FOLGE 6 (rund 25.000), daneben FOLGE 0 (4.090 gefüllt, 85.021 mit leerer NR).
---   'email1' (Betrieb 70) gibt es in Betrieb 30 NICHT -> Mail-Art mit dem Benutzer klären.
+--   'email1' (Betrieb 70) gibt es in Betrieb 30 NICHT -> 'E-MAIL' (Benutzer 2026-12-23).
 -- -------------------------------------------------------------------------------------
 with k as (
   select a.adrn, a.fr3, trim(a.anrs) anrs, trim(a.name) name, trim(a.land) land, trim(a.idnr) idnr
@@ -127,3 +127,33 @@ select x.adrn, x.name, x.land land_excel, trim(t.land) land_shcware
     or nvl(x.land, '#') in ('RO', 'ZA', 'M')
     or (x.idnr <> '.' and x.land = 'D' and substr(x.idnr, 1, 2) <> 'DE')
  order by x.land, x.adrn;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3: In welcher FOLGE steht die Kundenmail 'E-MAIL' heute? (nur lesend; FOLGE gehört zum PK, 0 und 6 kommen vor)
+-- -------------------------------------------------------------------------------------
+with m as (
+  select w.adrn
+        ,max(case when w.folge = 6 then nvl(trim(w.nr), '(leer)') end)            nr6
+        ,max(case when w.folge = 0 then nvl(trim(w.nr), '(leer)') end)            nr0
+        ,max(case when w.folge not in (0, 6) then nvl(trim(w.nr), '(leer)') end)  nr_sonst
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K' and w.art = 'E-MAIL'
+   group by w.adrn
+), v as (
+  select x.adrn, lower(trim(x.mail_kd)) neu, lower(m.nr6) nr6, lower(m.nr0) nr0, m.nr_sonst
+    from tmp_kd_bs30_20261223 x
+    left join m on m.adrn = x.adrn
+   where x.mail_kd is not null
+)
+select case when v.nr6 is null then 'fehlt' when v.nr6 = '(leer)' then 'leer'
+            when v.nr6 = v.neu then 'gleich' else 'anders' end folge_6
+      ,case when v.nr0 is null then 'fehlt' when v.nr0 = '(leer)' then 'leer'
+            when v.nr0 = v.neu then 'gleich' else 'anders' end folge_0
+      ,count(*) kunden, count(v.nr_sonst) andere_folge, min(v.adrn) bsp_kunde
+  from v
+ group by case when v.nr6 is null then 'fehlt' when v.nr6 = '(leer)' then 'leer'
+               when v.nr6 = v.neu then 'gleich' else 'anders' end
+         ,case when v.nr0 is null then 'fehlt' when v.nr0 = '(leer)' then 'leer'
+               when v.nr0 = v.neu then 'gleich' else 'anders' end
+ order by 3 desc;
