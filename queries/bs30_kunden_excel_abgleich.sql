@@ -375,3 +375,34 @@ select x.adrn, x.name, 'LEITWEGID', trim(t.leitwegid), trim(x.leitwegid)
   join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
  where trim(x.leitwegid) <> trim(t.leitwegid)
  order by 3, 1;
+--   Ergebnis a) 2026-12-23: USTID 939 nur Leer-/Trennzeichen, 2 Groß/Klein, 2 ohne DE, 2 Wert statt Punkt, 31 Punkt statt Wert, 88 wirklich anders;
+--   LEITWEGID 9 Punkt statt Wert, 1 Groß/Klein, 2 anders; INVOIC 9 Groß/Klein, 16 anders; E-MAIL 212 Groß/Klein, 648 anders.
+
+-- c) Liste der wirklich abweichenden Werte, ersetzt b) (nur lesend; erwartet 147 Zeilen: USTID 119, LEITWEGID 12, INVOIC 16)
+with iv as (
+  select w.adrn, max(trim(w.nr)) nr
+    from t042wkom w
+   where w.manr = 30 and w.sart = 'K' and w.persnr = 0 and w.kenn = 'K' and upper(w.art) = 'INVOIC'
+   group by w.adrn
+), v as (
+  select x.adrn, x.name
+        ,trim(x.idnr)      x_id, trim(t.idnr)      d_id
+        ,trim(x.leitwegid) x_lw, trim(t.leitwegid) d_lw
+        ,trim(x.mail_rech) x_iv, iv.nr             d_iv
+        ,upper(replace(replace(replace(replace(trim(x.idnr), ' '), '.'), '-'), '/')) x_kurz
+        ,upper(replace(replace(replace(replace(trim(t.idnr), ' '), '.'), '-'), '/')) d_kurz
+    from tmp_kd_bs30_20261223 x
+    join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+    left join iv on iv.adrn = x.adrn
+)
+select 'USTID' feld, v.adrn, v.name, v.d_id heute, v.x_id excel
+  from v
+ where (v.x_id = '.' and v.d_id <> '.')
+    or (v.x_kurz <> v.d_kurz and v.x_kurz <> 'DE' || v.d_kurz)
+union all
+select 'LEITWEGID', v.adrn, v.name, v.d_lw, v.x_lw
+  from v where v.x_lw <> v.d_lw
+union all
+select 'INVOIC', v.adrn, v.name, v.d_iv, v.x_iv
+  from v where lower(v.x_iv) <> lower(v.d_iv)
+ order by 1, 5, 2;
