@@ -107,7 +107,7 @@ create table tmp_kd_bs30_20261223 (
   ,zugferd    varchar2(1)
 );
 
--- Import 2026-12-23: 32.479 Zeilen, aber erste Fassung der Datei (MAIL_RECH 2847) -> Korrekturen nachziehen, danach = v3
+-- Import 2026-12-23: 32.479 Zeilen, aber Inhalt der ursprünglichen Excel (MAIL_RECH 2847, alte Länderkürzel) -> Korrekturen nachziehen, danach = v3
 -- USt-IDs (9 Zeilen)
 update tmp_kd_bs30_20261223 x
    set x.idnr = decode(x.adrn, '113374', 'ATU52030001',  '27496',  'BE0418467896'
@@ -125,6 +125,15 @@ update tmp_kd_bs30_20261223 x
 
 commit;
 
+-- Länderkürzel (44 Zeilen)
+update tmp_kd_bs30_20261223 x
+   set x.land = case when x.adrn = '129196' then 'PL'
+                     else decode(x.land, 'B', 'BE', 'DK', 'DAN', 'I', 'IT', 'E', 'ESP', 'S', 'SW'
+                                       , 'P', 'PO', 'IRL', 'IE', 'CN', 'C', 'BG', 'BUL', 'CDN', 'CAN') end
+ where x.land in ('B', 'DK', 'I', 'E', 'S', 'P', 'IRL', 'CN', 'BG', 'CDN');
+
+commit;
+
 -- Kontrolle (Importdatei v3): 32479 / 32475 / 8735 / 2849 / 2875 / 6666 / 3743 / 2850 / 1201 / 0 / ? / 3
 select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.mail_rech) mail_rech
       ,count(x.leitwegid) leitweg, count(x.idnr) ustid, count(x.refnr) steuernr, count(x.zugferd) zugferd
@@ -135,6 +144,19 @@ select count(*) zeilen, count(x.land) land, count(x.mail_kd) mail_kd, count(x.ma
   from tmp_kd_bs30_20261223 x
   left join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
   left join (select distinct trim(s.schl) schl from t065sch s where s.sart = 'LS') l on l.schl = x.land;
+--   Ergebnis 2026-12-23 (vor der Länderkorrektur): 32479/32475/8735/2849/2875/6666/3743/2850/1201/0, NAME_ABWEICHEND 33, LAND_NICHT_IM_STAMM 47
+
+-- Abweichende Namen und unklare Länder (nur lesend; erwartet ca. 30 Zeilen)
+select x.adrn, x.name name_excel, trim(t.name) name_shcware
+      ,trim(t.plz) plz, trim(t.ort) ort, x.land land_excel, trim(t.land) land_shcware
+      ,case when trim(x.mail_kd || x.mail_rech || x.leitwegid || x.idnr || x.refnr || x.zugferd) is null
+            then 'nein' else 'ja' end hat_daten
+  from tmp_kd_bs30_20261223 x
+  join t056ad t on t.manr = 30 and t.sart = 'K' and t.adrn = x.adrn
+ where upper(trim(replace(t.name, '"', ''''))) <> upper(trim(replace(x.name, '"', '''')))
+    or x.land in ('RO', 'ZA', 'M')
+    or x.land is null
+ order by x.adrn;
 
 -- Länder prüfen: Excel weicht von SHCWare ab, Ausland neu, Land fehlt oder USt-ID passt nicht zu D (nur lesend)
 select x.adrn, x.name, x.land land_excel, trim(t.land) land_shcware
