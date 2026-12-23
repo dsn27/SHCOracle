@@ -17,6 +17,7 @@
 --           EMAIL1 der Excel -> T042WKOM ART 'E-MAIL' (Benutzer 2026-12-23), nicht 'email1' wie in Betrieb 70.
 --           Anrede (Excel überall „Firma“) mit übernehmen = T056AD.ANRS 'Fa' (Benutzer 2026-12-23), Schlüsseltabelle T057ANR; Schritt 4.
 --           99559, 87550 NICHT übernehmen: in SHCWare steht ein anderer Kunde als in der Excel (Benutzer 2026-12-23).
+--           Bestätigt nach Durchsicht der Liste (Benutzer 2026-12-23): '.' in der Excel überschreibt auch vorhandene USt-IDs (31) und Leitweg-IDs (9).
 -- Offen   : - 185 Kunden mit Anrede Herr/Frau/Dr.: Vorschlag so lassen (nur leere und unbekannte Kürzel auf 'Fa')
 --           - Land leer bei 28506, 323892 (APO), 361886 (Brit. Jungferninseln), 367066 -> SHCWare unverändert
 --           - Kommentare „ZU TUN“ in der Excel (14 USt-ID, 2 Name): beim Kunden/Kollegen nachfragen
@@ -406,3 +407,41 @@ union all
 select 'INVOIC', v.adrn, v.name, v.d_iv, v.x_iv
   from v where lower(v.x_iv) <> lower(v.d_iv)
  order by 1, 5, 2;
+--   Ergebnis c) 2026-12-23: 147 Zeilen. Prüfziffern: von 78 abweichenden DE-Nummern sind alle Excel-Werte gültig, die heutigen bei 25 ungültig,
+--   bei 53 beide gültig (anderer Firmen-/Nummernstand). Punkt ersetzt 8 gültige und 23 ungültige Nummern sowie die Leitweg-ID
+--   von 8 Kunden der TU Darmstadt (andere TU-Kunden haben sie in der Excel) -> vom Benutzer so gewollt.
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 7: Sicherung (nur die Kunden aus der Excel)
+-- -------------------------------------------------------------------------------------
+create table t056ad_bak_20261223 as
+select t.* from t056ad t
+ where t.manr = 30 and t.sart = 'K'
+   and exists (select 1 from tmp_kd_bs30_20261223 x where x.adrn = t.adrn);
+
+create table t042wkom_bak_20261223 as
+select w.* from t042wkom w
+ where w.manr = 30 and w.sart = 'K' and w.persnr = 0
+   and upper(w.art) in ('E-MAIL', 'INVOIC')
+   and exists (select 1 from tmp_kd_bs30_20261223 x where x.adrn = w.adrn);
+
+create table t337infp_bak_20261223 as
+select u.* from t337infp u
+ where u.manr = 30 and u.sart = 'KND' and u.sart56 = 'K' and u.infokz = 'ZUG';
+
+-- Kontrolle: T056AD 32477, T337INFP ca. 60, Länder 3, keine Zeile mit 5 (doppelte Mailzeilen)
+select '1 T056AD gesichert' was, count(*) anzahl from t056ad_bak_20261223
+union all select '2 T042WKOM gesichert', count(*) from t042wkom_bak_20261223
+union all select '3 T337INFP gesichert', count(*) from t337infp_bak_20261223
+union all select '4 Laender M, RO, ZA vorhanden', count(*)
+            from t065sch s
+           where s.sart = 'LS' and trim(s.schl) in ('M', 'RO', 'ZA') and length(trim(s.isocode)) = 3
+union all select '5 Kunden mit mehreren ' || d.art, count(*)
+            from (select w.adrn, upper(w.art) art
+                    from t042wkom_bak_20261223 w
+                   where w.kenn = 'K'
+                   group by w.adrn, upper(w.art)
+                  having count(*) > 1) d
+           group by d.art
+ order by 1;
