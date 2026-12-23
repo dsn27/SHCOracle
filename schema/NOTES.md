@@ -101,7 +101,8 @@ je Mandant ein Schema.
   - Kreditorennummer der Excel = `T056AD.KULI`. Regeln des Benutzers: vorhandene Steuernummern (`REFNR`) nie ersetzen, führende
     Nullen behalten, Deutschland = `D`; `.` ist überall ein gewollter Wert und wird übernommen,
     **auch bei der USt-ID** (Benutzer 2026-12-22, bestätigt 2026-12-23). In Betrieb 70 wurden 1.521 Punkte bei `IDNR` auf
-    Vorschlag von Claude trotzdem geleert (Schritt 9a) – Nachtrag offen.
+    Vorschlag von Claude trotzdem geleert (Schritt 9a); Nachtrag = Schritt 12 in `queries/bs70_kunden_excel_abgleich.sql`,
+    am 2026-12-23 beauftragt, Ergebnis/`COMMIT` noch nicht bestätigt.
   - `IDNR` enthielt vereinzelt Werte mit führendem Tabulator (`trim()` entfernt ihn nicht).
 - **`BS` Betrieb 30 – Kundenstamm** (geprüft 2026-12-23): 195.517 Kunden (1.620 inaktiv), überwiegend Privatkunden; Firmen meist
   `ANRS = 'Fa'` (rund 29.000). Kundenmail = `ART = 'E-MAIL'`, `FOLGE` 6 (rund 25.000), daneben 85.021 leere Zeilen mit `FOLGE` 0; die Art
@@ -111,6 +112,16 @@ je Mandant ein Schema.
   - Mailadressen ohne Groß/Klein vergleichen (`lower`), USt-IDs ohne Leer-/Trennzeichen: 939 von 1.064 Abweichungen waren nur Schreibweise.
   - Anrede: `T056AD.ANRS` → `T057ANR.ANRS` (geprüft; `Fa` Firma, `He` Herr, `Fr` Frau, `HD`/`FD` Herr/Frau Dr., `FH` Frau und Herr).
     Viele Kürzel im Bestand (`AH`, `Fi`, `FA`, `AU` …) stehen nicht in `T057ANR`. Groß/Klein zählt.
+  - Regel des Benutzers (2026-12-23): `.` in der Excel überschreibt auch **vorhandene** USt-IDs und Leitweg-IDs; leere Zellen ändern nichts;
+    ZUGFeRD `J` ohne Rechnungsmail → Kundenmail (`EMAIL1`) als `INVOIC` nehmen.
+  - Folge davon: 8 Kunden der TU Darmstadt (z.B. 21529) haben seitdem `.` statt der Leitweg-ID `06411000-6570111608628-83` → bei abgelehnten
+    E-Rechnungen hier zuerst nachsehen; alte Werte in `T056AD_BAK_20261223`.
+  - USt-ID prüfen: Prüfziffer deckt Tippfehler auf (DE: 9 Stellen, ISO 7064 Mod 11,10); häufige Fehler: `AT` statt `ATU`, belgische Nummer
+    ohne führende `0`, `CH` statt `CHE`, Steuernummer im USt-Feld. Ob die Nummer zur Firma gehört, zeigt nur VIES/BZSt.
+  - Import kontrollieren: nach dem Laden immer Zeilen **und** gefüllte Werte je Spalte mit der Datei vergleichen (hier war eine ältere Fassung
+    geladen) und den Namen gegen `T056AD.NAME` prüfen (fand 2 falsch zugeordnete Kundennummern: 99559, 87550).
+  - Offen: Test-E-Rechnungen (USt-ID `.`, TU Darmstadt ohne Leitweg-ID); USt-ID klären bei 28544, 306444, 358715; Rechnungsmail für 28096
+    (ZUGFeRD `J`); Land bei 28506, 323892, 361886, 367066.
   - `T042WKOM` hat in `BS` keinen DATEV-Trigger (anders als `SHC`): Mailänderungen werden nicht für DATEV vorgemerkt.
 - **Länderstamm `T065SCH`, `SART = 'LS'`** (`BS`, geprüft und bereinigt 2026-12-22, `queries/bs_laenderstamm_pruefen.sql`):
   `SCHL` = Kürzel in `T056AD.LAND`, `TEXT4` = Name, `TEXT2` = zweistelliger ISO-Code, `ISOCODE` = **dreistelliger** ISO-Code

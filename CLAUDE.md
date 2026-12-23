@@ -85,6 +85,8 @@ Prüfabfrage bestätigen; danach STATUS auf „bestaetigt (Datum)“ setzen.
 - **Massenänderung `T056AD`:** jede geänderte Zeile wird per Trigger für DATEV vorgemerkt → nur echte Änderungen, ein `UPDATE`
   für alle Felder. Stammdatenpflege `BS` aus Excel: `queries/bs70_kunden_excel_abgleich.sql`,
   `queries/bs30_kunden_excel_abgleich.sql` (beide ausgeführt; Kundenmail in 30 = `E-MAIL`, in 70 = `email1`).
+  Regeln des Benutzers: `.` ist ein echter Wert (auch USt-ID, überschreibt Vorhandenes), leere Zellen ändern nichts, vorhandene
+  Steuernummern nie ersetzen, Deutschland = `D`, KommKz `E`. Nie auf eigenen Vorschlag davon abweichen, erst Antwort abwarten.
 - **User-Exits** (Programm SHC471U): Tabelle `T471UEXIT` (PL/SQL je Exit, ohne `MANR`), Code greift auf
   Package-Variablen wie `shc_ab001.row_t081auk` zu; der Package-Quelltext ist über `ALL_SOURCE` lesbar.
   Vorgehen in `queries/userexit_analyse.sql`, Details in `NOTES.md`, Abschnitt „User-Exits“.
