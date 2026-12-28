@@ -13,9 +13,9 @@
 -- Regeln  : DRUCK nicht anfassen (in SHCWare gefüllt, in der Excel nicht enthalten).
 --           „löschen“ = nur den Eintrag im SHC679K (T679ERK) entfernen; Kunde, REFNR, IDNR, LEITWEGID, S10, S13 bleiben
 --           (Entscheidung Benutzer 2026-12-28).
--- Offen   : - USt-ID bei 24 Kunden '.': Vorschlag leer (' ', Pflichtfeld) statt '.'; bei 32537 und 29811 ist die heutige Nummer
---             plausibel (9 Ziffern, Prüfziffer stimmt) -> behalten? Kunde entscheidet.
---           - Leere „EMAIL Kopie“: vorhandenes CC löschen oder behalten (heute 32 Sätze mit CC)?
+--           Entscheidungen Benutzer 2026-12-28: '.' wird übernommen, auch als USt-ID; USt-ID bei 32537 und 29811 sowie Steuernummer bei
+--           34058 behalten; 21 USt-IDs mit falscher Prüfziffer entfernen (umgesetzt als '.', Schritt 3d).
+-- Offen   : - Leere „EMAIL Kopie“: vorhandenes CC löschen oder behalten (heute 32 Sätze mit CC)?
 -- =====================================================================================
 
 -- -------------------------------------------------------------------------------------
@@ -252,3 +252,41 @@ select '6 Trigger', null, null, 1
   from user_triggers g
  where g.table_name = 'T679ERK'
  order by 1, 4 desc, 2;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3d: Entscheidungen in die Hilfstabelle übernehmen (ändert nur die Hilfstabelle)
+-- -------------------------------------------------------------------------------------
+-- 3d-1) USt-ID bei 32537 und 29811 behalten (heutiger Wert ohne Leerzeichen; erwartet: 2 Zeilen)
+update tmp_kd_erechnung_20261231 x
+   set x.idnr = (select regexp_replace(a.idnr, '[^A-Za-z0-9]', '')
+                   from t056ad a
+                  where a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn)
+ where x.aktion = 'P'
+   and x.adrn in ('32537', '29811');
+
+-- 3d-2) Steuernummer bei 34058 behalten (heutiger Wert unverändert; erwartet: 1 Zeile)
+update tmp_kd_erechnung_20261231 x
+   set x.refnr = (select trim(a.refnr)
+                    from t056ad a
+                   where a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn)
+ where x.aktion = 'P'
+   and x.adrn = '34058';
+
+-- 3d-3) 21 USt-IDs mit falscher Prüfziffer durch '.' ersetzen (erwartet: 21 Zeilen)
+update tmp_kd_erechnung_20261231 x
+   set x.idnr = '.'
+ where x.aktion = 'P'
+   and x.adrn in ('15302', '15432', '16322', '17254', '18027', '28429', '29224', '29246', '29266', '29799', '30219'
+                 ,'30434', '30493', '30541', '30718', '30728', '31106', '32076', '32085', '33349', '33913');
+
+commit;   -- nur Hilfstabelle
+
+-- 3d-4) Kontrolle. Erwartet: 1750 / 43 / 1224 / DE124090759 / DE288089049 / 337/5739/1564b
+select count(*) zeilen
+      ,sum(case when x.idnr  = '.' then 1 else 0 end)      ustid_punkt
+      ,sum(case when x.refnr = '.' then 1 else 0 end)      steuernr_punkt
+      ,max(case when x.adrn = '32537' then x.idnr end)     ustid_32537
+      ,max(case when x.adrn = '29811' then x.idnr end)     ustid_29811
+      ,max(case when x.adrn = '34058' then x.refnr end)    steuernr_34058
+  from tmp_kd_erechnung_20261231 x
+ where x.aktion = 'P';
