@@ -116,6 +116,13 @@ je Mandant ein Schema.
     Kürzel fehlt oder `ISOCODE` ungültig → **kein Land in der Rechnung**. Land leer → Betriebsstamm `T070BETR.FR11`.
   - USt-ID des Käufers (`T653ZRAK.USTIDNR56`) wird ausgegeben, sobald sie nicht leer ist → `.` als Platzhalter landet in der Datei.
   - Leitweg-ID: `T056AD.LEITWEGID` → BuyerReference.
+- **E-Rechnungsversand je Kunde `T679ERK`** (Programm SHC679K; `BS`, Werte gesehen 2026-12-28, `queries/bs_shc679k_xrechnung_import.sql`):
+  - PK `MANR, KDNR, ART`: ein Wechsel von `M` (eMail) auf `XR` (XRechnung) ist ein **neuer Satz**, der alte `M`-Satz bleibt stehen.
+  - Kennzeichen `J`/`N`; `AUSGABEDATEIEN` bei `XR` `XML`/`ALL`, bei `M` in der Regel leer (= alles); `XML_VERSION` = Spalte `VERSION`
+    aus `VSHC679K_XML_VERSION` (z.B. `SHC_XR_3.0`), bei `M` leer. Leere Felder sind NULL, nicht `' '`.
+  - Grundeinstellungen je Betrieb in `T679ERS` (Oracle-FK über `MANR`), bei `BS` für 30 und 70 vorhanden. Keine Trigger auf `T679ERK`.
+  - Betrieb 30: `M` immer an die Kundenadresse, `XR` immer an die eigene Adresse `rechnungsversand@…` plus Ausdruck auf `BS1`.
+    Gewollt: die XRechnungen werden dort nachbearbeitet, bevor sie zum Kunden gehen (Benutzer 2026-12-28).
 - **Trigger auf den Stammdatentabellen** (`BS`, Code gelesen 2026-12-22):
   - Jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung), die Adresse wird für DATEV
     vorgemerkt → nur wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben, Buchhaltung vorher informieren.

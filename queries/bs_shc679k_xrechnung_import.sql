@@ -2,17 +2,20 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, noch nichts ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Schritt 1 ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
+--           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
 -- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 5.302 Zeilen, keine doppelten Schlüssel: 30/XR 2.852, 30/M 2, 70/XR 2.448.
 --           Alle XR-Zeilen sind gleich aufgebaut: Mail an die eigene Adresse rechnungsversand@..., Druck ja,
 --           Drucker BS1, Gutschrift ja, SHC_XR_3.0, nur XML-Datei, Sammelmail N.
---           Sortierung der Excel: vermutlich 204 (BSM) bzw. 21 (MHC) schon vorhandene Einträge, danach die neuen.
--- Mapping : AN->MAIL, DRUCK/GUTSCH ja/nein->J/N, AUSG_DAT „nur XML-Datei“->XML, „alles“->ALL, übrige Spalten 1:1.
---           Annahme aus den Spaltenkommentaren, Schritt 1 bestätigt es an vorhandenen Einträgen.
+--           Sortierung der Excel: oben die 204 (BSM) bzw. 21 (MHC) Kunden mit vorhandenem Eintrag, danach die neuen.
+-- Mapping : AN->MAIL, DRUCK/GUTSCH ja/nein->J/N, AUSG_DAT „nur XML-Datei“->XML, „alles“ (nur Art M)->leer, übrige Spalten 1:1.
+--           An vorhandenen Einträgen bestätigt (Schritt 1, 2026-12-28).
 --           In der ganzen Excel leer und deshalb nicht importiert: SAMMELNR, SACHBEARB, CC, BCC, BETREFF, TEXT,
 --           MANUELL, ZENTRALREGULIERUNG.
+-- Bestätigt: XRechnungen gehen nur an die eigene Adresse und werden dort nachbearbeitet, SHCWare kann nicht alles (Benutzer 2026-12-28).
 -- Regeln  : leere Excel-Zelle = vorhandenen Wert in SHCWare behalten; Einträge, die nicht in der Excel stehen,
 --           bleiben unverändert (Schritt 4c listet sie auf). Beides noch vom Kunden bestätigen lassen.
 -- =====================================================================================
@@ -28,6 +31,9 @@
 --                  - Bereich 2: Betrieb 30 UND 70 müssen vorkommen (Fremdschlüssel T679ERK.MANR -> T679ERS)
 --                  - Bereich 3: Schreibweise der XML-Version SHC_XR_3.0
 --                  - Bereich 4: Trigger auf T679ERK (falls vorhanden: Code vor Teil B lesen)
+--   Ergebnis 2026-12-28: 30: 122 x M (alle Kundenadresse), 82 x XR (alle eigene Adresse); 70: 1 x M (30267, ohne Mail, nicht
+--   in der Excel), 21 x XR (6 mit Kundenadresse; Dateien 10 x XML, 10 x ALL, 1 x leer; 303439 Manuell J).
+--   T679ERS für 30 und 70 vorhanden, SHC_XR_3.0 gültig, keine Trigger. Mapping passt.
 -- -------------------------------------------------------------------------------------
 select '1 T679ERK' bereich, to_char(r.manr) betrieb, r.art
       ,'Druck ['       || r.druck          || '] Drucker [' || r.drucker     ||
@@ -142,6 +148,8 @@ select x.manr, x.kdnr, x.name name_excel, t.name name_shcware, t.fr3, t.plz, t.o
 -- -------------------------------------------------------------------------------------
 -- Schritt 4: Vorschau (nur lesend) -> am 31.12. als Schritt 5 wiederholen
 -- -------------------------------------------------------------------------------------
+--   Erwartung aus Schritt 1 (NEU / VORHANDEN): 30/M 0/2, 30/XR 2770/82 (SAMMEL_NEU 3), 70/XR 2427/21 (MAIL_NEU 6, DATEIEN_NEU 11);
+--   4b: 3 Zeilen in Betrieb 30, 14 in Betrieb 70; 4c: 120 x 30/M mit EXCEL_ART XR und 1 x 70/M (30267)
 -- 4a) Was macht der Import? NEU + VORHANDEN = Zeilen; die *_NEU-Spalten zählen geänderte Felder vorhandener Einträge
 select x.manr, x.art, count(*) zeilen
       ,sum(case when r.kdnr is null     then 1 else 0 end) neu
@@ -184,6 +192,18 @@ select r.manr, r.kdnr, t.name, r.art, r.mail, r.xml_version, x.art excel_art
    and not exists (select 1 from tmp_t679erk_20261231 y
                     where y.manr = r.manr and y.kdnr = r.kdnr and y.art = r.art)
  order by r.manr, x.art, r.kdnr;
+
+-- 4c2) Kunden, die von M auf XR wechseln: Ist ihre bisherige Mailadresse auch als Rechnungsmail INVOIC im Kundenstamm?
+select r.manr, r.kdnr, t.name, r.mail mail_bisher, w.nr invoic
+      ,case when w.nr is null then 'INVOIC fehlt'
+            when lower(trim(w.nr)) = lower(trim(r.mail)) then 'gleich' else 'anders' end vergleich
+  from t679erk r
+  join tmp_t679erk_20261231 x on x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR'
+  left join t056ad t on t.manr = r.manr and t.sart = 'K' and t.adrn = r.kdnr
+  left join t042wkom w on w.manr = r.manr and w.sart = 'K' and w.adrn = r.kdnr
+                      and w.persnr = 0 and upper(w.art) = 'INVOIC'
+ where r.manr in (30, 70) and r.art = 'M'
+ order by 6, 1, 2;
 
 -- 4d) Kunden mit Rechnungen in 2026, die auch nach dem Import keinen Eintrag haben (= bekämen keine E-Rechnung)
 with u as (
@@ -252,9 +272,17 @@ using (select x.manr, x.kdnr, x.art, x.mail, x.druck, x.drucker, x.gutsch
       values (q.manr, q.kdnr, q.art, q.mail, q.druck, q.drucker, q.gutsch, q.xml_version, q.ausgabedateien, q.sammelmail);
 
 
+-- 7b) NUR WENN VOM KUNDEN BESTÄTIGT: alte Mail-Einträge (M) der Kunden löschen, die laut Excel auf XR wechseln
+--     (erwartet: 120; gleiche Sitzung wie 7, noch vor dem commit)
+-- delete from t679erk r
+--  where r.manr in (30, 70) and r.art = 'M'
+--    and exists     (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR')
+--    and not exists (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'M');
+
+
 -- -------------------------------------------------------------------------------------
 -- Schritt 8: Kontrolle in derselben Sitzung. Erwartet: ZEILEN = GLEICH (2 / 2852 / 2448, abzüglich nicht in SHCWare
---   vorhandener Kunden aus Schritt 3), FREMD_GEAENDERT = 0 -> commit; sonst rollback;
+--   vorhandener Kunden aus Schritt 3), FREMD_GEAENDERT = 0 (mit 7b: 120) -> commit; sonst rollback;
 --   FREMD_GEAENDERT = Einträge außerhalb der Excel, die sich gegenüber der Sicherung geändert haben (beide Betriebe).
 -- -------------------------------------------------------------------------------------
 select x.manr, x.art, count(*) zeilen
