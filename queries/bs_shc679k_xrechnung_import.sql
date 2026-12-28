@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Teil A ausgeführt (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Teil A abgeschlossen (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
 -- Hinweis : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-28): M vorerst NICHT löschen, 7b entfällt.
 --           SHCWare versendet dann beides (4f): Mail an den Kunden wie bisher, XRechnung zusätzlich an die eigene Adresse.
@@ -363,6 +363,9 @@ select '5 Quelltext', null, rtrim(src.text, chr(10) || chr(13) || ' '), src.line
 --   Versendete XR bisher (Status 4): 30: 87 eigene / 172 andere Adresse, 70: 30 / 28 -> Zeitraum prüfen (4h).
 
 -- 4h) Wann gingen XRechnungen zuletzt an andere Adressen, und steht bei diesen Kunden heute die eigene Adresse?
+--   Ergebnis 2026-12-28: Umstellung auf die eigene Adresse nach und nach (30 seit 06.11., 70 seit 18.09.), letzter Versand an andere
+--   Adressen am 08.12. (30) bzw. 07.12.2026 (70) -> alte Fälle, passt. Nebenbefund: 29 XR-Positionen mit Status 1 (gedruckt, nicht
+--   versendet): 30: 15 (25.09.-16.11.), 70: 14 (07.10.-22.12.).
 select p.manr, p.status
       ,case when lower(p.mail) like 'rechnungsversand@%' then 'eigene Adresse' else 'andere Adresse' end versand_an
       ,case when e.kdnr is null then 'kein XR-Eintrag'
