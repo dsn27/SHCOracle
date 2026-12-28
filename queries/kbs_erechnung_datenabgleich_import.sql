@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3d ausgeführt, 3e (Trigger) vorbereitet, Teil B als Entwurf (nur mit Testdaten geprüft). Import erst am 31.12.2026.
+-- Status  : IN ARBEIT 2026-12-28. Teil A (Schritt 1 bis 3e) ausgeführt, Teil B als Entwurf (nur mit Testdaten geprüft). Import erst am 31.12.2026.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -16,8 +16,7 @@
 --           Entscheidungen Benutzer 2026-12-28: '.' wird übernommen, auch als USt-ID; USt-ID bei 32537 und 29811 sowie Steuernummer bei
 --           34058 behalten; 21 USt-IDs mit falscher Prüfziffer entfernen (umgesetzt als '.', Schritt 3d).
 --           Leere „EMAIL Kopie“ = vorhandenes CC behalten (26 Kunden, Benutzer 2026-12-28).
--- Offen   : - Trigger-Code aus 3e lesen (vor Teil B).
---           - Kunde klärt: 29538 (EGU) fehlt in der Excel, 5 x XR mit manuellem Versand.
+-- Offen   : - Kunde klärt: 29538 (EGU) fehlt in der Excel; manueller Versand (MVERSAND 'J') bei 17212, 17863, 29235, 29357, 31546.
 -- =====================================================================================
 
 -- -------------------------------------------------------------------------------------
@@ -297,6 +296,8 @@ select count(*) zeilen
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 3e: Trigger-Code lesen, Kunden mit manuellem Versand (nur lesend)
+--   Ergebnis 2026-12-28: Trigger schreibt nur das Änderungsprotokoll (T310CP1/T310CP3), Fehler werden abgefangen -> unkritisch.
+--   AUSGABEDATEIEN und XML_VERSION protokolliert er NICHT -> alte Werte stehen nur in der Sicherung (Schritt 5).
 -- -------------------------------------------------------------------------------------
 select '1 Trigger-Code' bereich, s.line zeile, null kdnr
       ,rtrim(s.text, chr(10) || chr(13) || ' ') info
@@ -315,7 +316,7 @@ select '2 Manueller Versand', null, e.kdnr
 
 -- #####################################################################################
 -- TEIL B: IMPORT AM 31.12.2026 (erst nach Freigabe; Zeitpunkt zum Rechnungslauf mit dem Kunden abstimmen)
---   Voraussetzung: Trigger-Code aus 3e gelesen. AutoCommit AUS, Schritt 6 und 7 im selben Fenster.
+--   AutoCommit AUS, Schritt 6 und 7 im selben Fenster.
 -- #####################################################################################
 
 -- -------------------------------------------------------------------------------------
