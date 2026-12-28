@@ -175,7 +175,7 @@ union all select '28 Eintrag beim Musterkunden',    count(*), null, null, null, 
 -- -------------------------------------------------------------------------------------
 -- Schritt 3b: Welche alten Werte würden bei STEUERNR, USTID, LEITWEGID ersetzt? (nur lesend)
 --   Ergebnis 2026-12-28: LEITWEGID 1748 x '1' -> '.' (nur anderer Platzhalter). STEUERNR 1225 x '.': 1197 davon sind USt-IDs im
---   falschen Feld, 28 andere Nummern, keine davon als deutsche Steuernummer verwertbar; 379 x gleiche Ziffern, nur andere Schreibweise.
+--   falschen Feld, 28 andere Nummern, fast alle mit unpassender Stellenzahl (Ausnahme 34058: 337/5739/1564b); 379 x gleiche Ziffern, nur andere Schreibweise.
 --   USTID 280 x nur Schreibweise (Leerzeichen, a0, 96), 24 x '.', davon 22 formal ungültig. Keine einzige Nummer inhaltlich geändert.
 --   MUSTER_ALT: Ziffer = 9, Buchstabe = A. BSP_ALT_BYTES zeigt unsichtbare Zeichen (09 Tab, a0 geschütztes Leerzeichen, d/a Umbruch).
 -- -------------------------------------------------------------------------------------
