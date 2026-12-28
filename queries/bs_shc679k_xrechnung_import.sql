@@ -261,6 +261,28 @@ select s.name, s.type, s.line, trim(s.text) text
   from user_source s
  where upper(s.text) like '%T679ERK%'
  order by s.name, s.type, s.line;
+--   Ergebnis 2026-12-28: SHC_RAMAIL (ab Z. 1245) läuft in einer Schleife über die T679ERK-Einträge des Kunden und legt je Eintrag
+--   eine Versandposition in T679ERP an (Z. 1345) -> M und XR führen sehr wahrscheinlich zu zwei Versandpositionen.
+--   Zu prüfen (4f): Z. 5878 (Mailadresse ohne Filter auf ART), Z. 4021 fGetAbwMailadresse, SHC_FAKT.isLaufWechsel.
+
+-- 4f) Quelltext dieser Stellen
+select s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
+  from user_source s
+ where (s.name = 'SHC_RAMAIL' and s.type = 'PACKAGE BODY'
+        and (   s.line between  280 and  315
+             or s.line between 1225 and 1365
+             or s.line between 5860 and 5895
+             or s.line between 6055 and 6080
+             or s.line between 6200 and 6220
+             or s.line between 6325 and 6345
+             or exists (select 1 from user_source z
+                         where z.name = s.name and z.type = s.type
+                           and regexp_like(z.text, 'function +fGetAbwMailadresse', 'i')
+                           and s.line between z.line and z.line + 70)))
+    or (s.name = 'SHC_FAKT' and s.type = 'PACKAGE BODY'
+        and (s.line between 515 and 545 or s.line between 8920 and 8965))
+    or (s.name = 'SHC_ADD_RECHNUNGSNUMMER' and s.type = 'PROCEDURE' and s.line <= 60)
+ order by s.name, s.line;
 
 
 -- #####################################################################################
