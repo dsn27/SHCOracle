@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Schritte 1 bis 3b ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Schritte 1 bis 4a ausgeführt. Import (Teil B) erst am 31.12.2026.
 -- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
@@ -10,7 +10,7 @@
 -- Excel   : 5.302 Zeilen, keine doppelten Schlüssel: 30/XR 2.852, 30/M 2, 70/XR 2.448.
 --           Alle XR-Zeilen sind gleich aufgebaut: Mail an die eigene Adresse rechnungsversand@..., Druck ja,
 --           Drucker BS1, Gutschrift ja, SHC_XR_3.0, nur XML-Datei, Sammelmail N.
---           Sortierung der Excel: oben die 204 (BSM) bzw. 21 (MHC) Kunden mit vorhandenem Eintrag, danach die neuen.
+--           Sortierung der Excel: oben 203 (BSM) bzw. 21 (MHC) Kunden mit vorhandenem Eintrag, danach die neuen.
 -- Mapping : AN->MAIL, DRUCK/GUTSCH ja/nein->J/N, AUSG_DAT „nur XML-Datei“->XML, „alles“ (nur Art M)->leer, übrige Spalten 1:1.
 --           An vorhandenen Einträgen bestätigt (Schritt 1, 2026-12-28).
 --           In der ganzen Excel leer und deshalb nicht importiert: SAMMELNR, SACHBEARB, CC, BCC, BETREFF, TEXT,
@@ -154,6 +154,8 @@ select x.manr, x.kdnr, x.name name_excel, t.name name_shcware, t.fr3, t.plz, t.o
 -- -------------------------------------------------------------------------------------
 --   Erwartung aus Schritt 1 (NEU / VORHANDEN): 30/M 0/2, 30/XR 2770/82 (SAMMEL_NEU 3), 70/XR 2427/21 (MAIL_NEU 6, DATEIEN_NEU 11);
 --   4b: 3 Zeilen in Betrieb 30, 14 in Betrieb 70; 4c: 120 x 30/M mit EXCEL_ART XR und 1 x 70/M (30267)
+--   Ergebnis 4a 2026-12-28: wie erwartet, nur 30/XR 2771/81 statt 2770/82 -> ein vorhandener XR-Eintrag in Betrieb 30 steht nicht
+--   als XR in der Excel (Einzelfall in 4c ansehen).
 -- 4a) Was macht der Import? NEU + VORHANDEN = Zeilen; die *_NEU-Spalten zählen geänderte Felder vorhandener Einträge
 select x.manr, x.art, count(*) zeilen
       ,sum(case when r.kdnr is null     then 1 else 0 end) neu
@@ -186,28 +188,23 @@ select x.manr, x.kdnr, x.name, x.art, r.mail mail_alt, x.mail mail_neu
     or x.sammelmail     <> nvl(trim(r.sammelmail), '#')
  order by x.manr, x.kdnr;
 
--- 4c) Einträge in SHCWare, die nicht in der Excel stehen. EXCEL_ART gefüllt = Kunde hätte nach dem Import zwei
---     Versandarten (z.B. M und XR) -> klären, ob die alte weg soll
-select r.manr, r.kdnr, t.name, r.art, r.mail, r.xml_version, x.art excel_art
+-- 4c) Einträge in SHCWare, die nicht (mit dieser Art) in der Excel stehen. EXCEL_ART gefüllt = Kunde hätte nach dem Import
+--     zwei Versandarten (z.B. M und XR) -> klären, ob die alte weg soll.
+--     INVOIC/VERGLEICH: Steht die bisherige Mailadresse auch als Rechnungsmail im Kundenstamm (geht sie beim Löschen verloren)?
+select r.manr, r.kdnr, t.name, r.art, x.art excel_art, r.mail mail_bisher, k.invoic
+      ,case when k.invoic is null then 'INVOIC fehlt'
+            when lower(k.invoic) = lower(trim(r.mail)) then 'gleich' else 'anders' end vergleich
   from t679erk r
   left join t056ad t on t.manr = r.manr and t.sart = 'K' and t.adrn = r.kdnr
   left join tmp_t679erk_20261231 x on x.manr = r.manr and x.kdnr = r.kdnr
+  left join (select w.manr, w.adrn, max(trim(w.nr)) invoic
+               from t042wkom w
+              where w.manr in (30, 70) and w.sart = 'K' and w.persnr = 0 and upper(w.art) = 'INVOIC'
+              group by w.manr, w.adrn) k on k.manr = r.manr and k.adrn = r.kdnr
  where r.manr in (30, 70)
    and not exists (select 1 from tmp_t679erk_20261231 y
                     where y.manr = r.manr and y.kdnr = r.kdnr and y.art = r.art)
- order by r.manr, x.art, r.kdnr;
-
--- 4c2) Kunden, die von M auf XR wechseln: Ist ihre bisherige Mailadresse auch als Rechnungsmail INVOIC im Kundenstamm?
-select r.manr, r.kdnr, t.name, r.mail mail_bisher, w.nr invoic
-      ,case when w.nr is null then 'INVOIC fehlt'
-            when lower(trim(w.nr)) = lower(trim(r.mail)) then 'gleich' else 'anders' end vergleich
-  from t679erk r
-  join tmp_t679erk_20261231 x on x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR'
-  left join t056ad t on t.manr = r.manr and t.sart = 'K' and t.adrn = r.kdnr
-  left join t042wkom w on w.manr = r.manr and w.sart = 'K' and w.adrn = r.kdnr
-                      and w.persnr = 0 and upper(w.art) = 'INVOIC'
- where r.manr in (30, 70) and r.art = 'M'
- order by 6, 1, 2;
+ order by r.manr, r.art desc, 8, r.kdnr;
 
 -- 4d) Kunden mit Rechnungen in 2026, die auch nach dem Import keinen Eintrag haben (= bekämen keine E-Rechnung)
 with u as (
