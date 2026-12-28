@@ -1,0 +1,297 @@
+-- =====================================================================================
+-- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
+-- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
+--           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
+-- Status  : ENTWURF 2026-12-28, noch nichts ausgeführt. Import (Teil B) erst am 31.12.2026.
+--
+-- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
+-- Excel   : 5.302 Zeilen, keine doppelten Schlüssel: 30/XR 2.852, 30/M 2, 70/XR 2.448.
+--           Alle XR-Zeilen sind gleich aufgebaut: Mail an die eigene Adresse rechnungsversand@..., Druck ja,
+--           Drucker BS1, Gutschrift ja, SHC_XR_3.0, nur XML-Datei, Sammelmail N.
+--           Sortierung der Excel: vermutlich 204 (BSM) bzw. 21 (MHC) schon vorhandene Einträge, danach die neuen.
+-- Mapping : AN->MAIL, DRUCK/GUTSCH ja/nein->J/N, AUSG_DAT „nur XML-Datei“->XML, „alles“->ALL, übrige Spalten 1:1.
+--           Annahme aus den Spaltenkommentaren, Schritt 1 bestätigt es an vorhandenen Einträgen.
+--           In der ganzen Excel leer und deshalb nicht importiert: SAMMELNR, SACHBEARB, CC, BCC, BETREFF, TEXT,
+--           MANUELL, ZENTRALREGULIERUNG.
+-- Regeln  : leere Excel-Zelle = vorhandenen Wert in SHCWare behalten; Einträge, die nicht in der Excel stehen,
+--           bleiben unverändert (Schritt 4c listet sie auf). Beides noch vom Kunden bestätigen lassen.
+-- =====================================================================================
+
+
+-- #####################################################################################
+-- TEIL A: Vorbereitung, jederzeit möglich (liest nur; legt in Schritt 2 eine eigene Hilfstabelle an)
+-- #####################################################################################
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 1: Ist-Zustand. Werte stehen in [ ], damit leer [] und Leerzeichen [ ] unterscheidbar sind.
+--   Worauf achten: - Bereich 1: so speichert SHCWare vorhandene XR-Einträge (J/N, XML, Drucker) = Vorlage fürs Mapping
+--                  - Bereich 2: Betrieb 30 UND 70 müssen vorkommen (Fremdschlüssel T679ERK.MANR -> T679ERS)
+--                  - Bereich 3: Schreibweise der XML-Version SHC_XR_3.0
+--                  - Bereich 4: Trigger auf T679ERK (falls vorhanden: Code vor Teil B lesen)
+-- -------------------------------------------------------------------------------------
+select '1 T679ERK' bereich, to_char(r.manr) betrieb, r.art
+      ,'Druck ['       || r.druck          || '] Drucker [' || r.drucker     ||
+       '] Gutsch ['    || r.gutsch         || '] XML ['     || r.xml_version ||
+       '] Dateien ['   || r.ausgabedateien || '] Sammel ['  || r.sammelmail  ||
+       '] Manuell ['   || r.mversand       || '] Zentral [' || r.zentral     || ']' werte
+      ,case when lower(r.mail) like 'rechnungsversand@%' then 'eigene Adresse'
+            when trim(r.mail) is null then 'ohne Mail' else 'Kundenadresse' end mail
+      ,count(*) anzahl, min(r.kdnr) bsp_kunde
+  from t679erk r
+ group by r.manr, r.art
+      ,'Druck ['       || r.druck          || '] Drucker [' || r.drucker     ||
+       '] Gutsch ['    || r.gutsch         || '] XML ['     || r.xml_version ||
+       '] Dateien ['   || r.ausgabedateien || '] Sammel ['  || r.sammelmail  ||
+       '] Manuell ['   || r.mversand       || '] Zentral [' || r.zentral     || ']'
+      ,case when lower(r.mail) like 'rechnungsversand@%' then 'eigene Adresse'
+            when trim(r.mail) is null then 'ohne Mail' else 'Kundenadresse' end
+union all
+select '2 T679ERS', to_char(s.manr), null
+      ,'Von [' || s.mailvon || '] Betreff [' || s.betreff || '] XR-Datei [' || s.xrechnungfname ||
+       '] XR-Druck [' || s.xrechnungdruck || '] XR-Drucker [' || s.druckerxrechnung || ']'
+      ,case when trim(s.mtext) is null then 'Mailtext fehlt' else 'Mailtext vorhanden' end
+      ,1, null
+  from t679ers s
+union all
+select '3 XML-Version', null, v.art
+      ,'Version [' || v.version || '] Bezeichnung [' || v.bezeichnung || ']', null, 1, null
+  from vshc679k_xml_version v
+ where v.art = 'XR'
+union all
+select '4 Trigger', null, null, g.trigger_name || ' / ' || g.status || ' / ' || g.triggering_event, null, 1, null
+  from user_triggers g
+ where g.table_name = 'T679ERK'
+ order by 1, 2, 3, 6 desc;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 2: Hilfstabelle; Importdatei (alle Zellen Text) A2:K5303 per Strg+V ins Grid
+-- -------------------------------------------------------------------------------------
+create table tmp_t679erk_20261231 (
+   manr            number(6)
+  ,kdnr            varchar2(8)
+  ,name            varchar2(100)
+  ,art             varchar2(2)
+  ,mail            varchar2(500)
+  ,druck           varchar2(1)
+  ,drucker         varchar2(30)
+  ,gutsch          varchar2(1)
+  ,xml_version     varchar2(25)
+  ,ausgabedateien  varchar2(3)
+  ,sammelmail      varchar2(1)
+);
+
+select t.*, t.rowid from tmp_t679erk_20261231 t;
+
+-- Kontrolle nach dem Einfügen und Commit. Erwartet:
+--   30 M  :    2 /    2 /    2 eigene 0    / Druck J 0    / Gutsch J 1    / Drucker 0    / XML 0
+--   30 XR : 2852 / 2852 / 2852 eigene 2852 / Druck J 2852 / Gutsch J 2852 / Drucker 2852 / XML 2852
+--   70 XR : 2448 / 2448 / 2448 eigene 2448 / Druck J 2448 / Gutsch J 2448 / Drucker 2448 / XML 2448
+select x.manr, x.art, count(*) zeilen, count(distinct x.kdnr) kunden, count(x.mail) mail
+      ,sum(case when x.mail = decode(x.manr, 30, 'rechnungsversand@b-schmitt.de'
+                                           , 70, 'rechnungsversand@megahertzcom.de') then 1 else 0 end) eigene_adresse
+      ,sum(case when x.druck  = 'J' then 1 else 0 end) druck_j
+      ,sum(case when x.gutsch = 'J' then 1 else 0 end) gutsch_j
+      ,sum(case when x.drucker = 'BS1' then 1 else 0 end) drucker_bs1
+      ,sum(case when x.xml_version = 'SHC_XR_3.0' and x.ausgabedateien = 'XML' then 1 else 0 end) xr30_nur_xml
+  from tmp_t679erk_20261231 x
+ group by x.manr, x.art
+ order by x.manr, x.art;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3: Passen die Kunden, und sind ihre Stammdaten reif für eine XRechnung? (nur lesend)
+--   Soll 0: NICHT_IN_SHCWARE. NAME_ABWEICHEND und INAKTIV ansehen (3b).
+--   LEITWEG_LEER: XRechnung verlangt immer eine Käuferreferenz (BT-10, Regel BR-DE-15); SHCWare füllt sie aus
+--   T056AD.LEITWEGID. Betrieb 70 hat dort seit 22.12. mindestens '.', Betrieb 30 wurde nie geprüft!
+--   PLZ/Ort des Käufers sind ebenfalls Pflicht. Land leer = Land aus dem Betriebsstamm.
+-- -------------------------------------------------------------------------------------
+select x.manr, x.art, count(*) zeilen
+      ,sum(case when t.adrn is null then 1 else 0 end) nicht_in_shcware
+      ,sum(case when t.fr3 = 1 then 1 else 0 end) inaktiv
+      ,sum(case when upper(trim(t.name)) <> upper(trim(x.name)) then 1 else 0 end) name_abweichend
+      ,sum(case when t.adrn is not null and trim(t.leitwegid) is null then 1 else 0 end) leitweg_leer
+      ,sum(case when trim(t.leitwegid) = '.' then 1 else 0 end) leitweg_punkt
+      ,sum(case when t.adrn is not null and trim(t.plz) is null then 1 else 0 end) plz_leer
+      ,sum(case when t.adrn is not null and trim(t.ort) is null then 1 else 0 end) ort_leer
+      ,sum(case when t.adrn is not null and trim(t.land) is null then 1 else 0 end) land_leer
+      ,sum(case when trim(t.land) is not null
+                 and not exists (select 1 from t065sch s
+                                  where s.sart = 'LS' and trim(s.schl) = trim(t.land)) then 1 else 0 end) land_unbekannt
+  from tmp_t679erk_20261231 x
+  left join t056ad t on t.manr = x.manr and t.sart = 'K' and t.adrn = x.kdnr
+ group by x.manr, x.art
+ order by x.manr, x.art;
+
+-- 3b) Auffällige Kunden einzeln (ohne Leitweg-ID, das wäre evtl. ganz Betrieb 30)
+select x.manr, x.kdnr, x.name name_excel, t.name name_shcware, t.fr3, t.plz, t.ort, t.land
+      ,case when t.adrn is null then 'nicht in SHCWare'
+            when upper(trim(t.name)) <> upper(trim(x.name)) then 'Name abweichend'
+            when t.fr3 = 1 then 'inaktiv'
+            else 'PLZ/Ort leer' end grund
+  from tmp_t679erk_20261231 x
+  left join t056ad t on t.manr = x.manr and t.sart = 'K' and t.adrn = x.kdnr
+ where t.adrn is null
+    or upper(trim(t.name)) <> upper(trim(x.name))
+    or t.fr3 = 1
+    or trim(t.plz) is null
+    or trim(t.ort) is null
+ order by 9, 1, 2;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 4: Vorschau (nur lesend) -> am 31.12. als Schritt 5 wiederholen
+-- -------------------------------------------------------------------------------------
+-- 4a) Was macht der Import? NEU + VORHANDEN = Zeilen; die *_NEU-Spalten zählen geänderte Felder vorhandener Einträge
+select x.manr, x.art, count(*) zeilen
+      ,sum(case when r.kdnr is null     then 1 else 0 end) neu
+      ,sum(case when r.kdnr is not null then 1 else 0 end) vorhanden
+      ,sum(case when r.kdnr is not null and x.mail           <> nvl(trim(r.mail), '#')           then 1 else 0 end) mail_neu
+      ,sum(case when r.kdnr is not null and x.druck          <> nvl(trim(r.druck), '#')          then 1 else 0 end) druck_neu
+      ,sum(case when r.kdnr is not null and x.drucker        <> nvl(trim(r.drucker), '#')        then 1 else 0 end) drucker_neu
+      ,sum(case when r.kdnr is not null and x.gutsch         <> nvl(trim(r.gutsch), '#')         then 1 else 0 end) gutsch_neu
+      ,sum(case when r.kdnr is not null and x.xml_version    <> nvl(trim(r.xml_version), '#')    then 1 else 0 end) xml_neu
+      ,sum(case when r.kdnr is not null and x.ausgabedateien <> nvl(trim(r.ausgabedateien), '#') then 1 else 0 end) dateien_neu
+      ,sum(case when r.kdnr is not null and x.sammelmail     <> nvl(trim(r.sammelmail), '#')     then 1 else 0 end) sammel_neu
+  from tmp_t679erk_20261231 x
+  left join t679erk r on r.manr = x.manr and r.kdnr = x.kdnr and r.art = x.art
+ group by x.manr, x.art
+ order by x.manr, x.art;
+
+-- 4b) Vorhandene Einträge, die sich ändern (alt -> neu). Wichtig: Wo wird eine Kundenadresse durch die eigene ersetzt?
+select x.manr, x.kdnr, x.name, x.art, r.mail mail_alt, x.mail mail_neu
+      ,r.druck druck_alt, x.druck druck_neu, r.drucker drucker_alt, x.drucker drucker_neu
+      ,r.gutsch gutsch_alt, x.gutsch gutsch_neu, r.xml_version xml_alt, x.xml_version xml_neu
+      ,r.ausgabedateien dateien_alt, x.ausgabedateien dateien_neu, r.sammelmail sammel_alt, x.sammelmail sammel_neu
+  from tmp_t679erk_20261231 x
+  join t679erk r on r.manr = x.manr and r.kdnr = x.kdnr and r.art = x.art
+ where x.mail           <> nvl(trim(r.mail), '#')
+    or x.druck          <> nvl(trim(r.druck), '#')
+    or x.drucker        <> nvl(trim(r.drucker), '#')
+    or x.gutsch         <> nvl(trim(r.gutsch), '#')
+    or x.xml_version    <> nvl(trim(r.xml_version), '#')
+    or x.ausgabedateien <> nvl(trim(r.ausgabedateien), '#')
+    or x.sammelmail     <> nvl(trim(r.sammelmail), '#')
+ order by x.manr, x.kdnr;
+
+-- 4c) Einträge in SHCWare, die nicht in der Excel stehen. EXCEL_ART gefüllt = Kunde hätte nach dem Import zwei
+--     Versandarten (z.B. M und XR) -> klären, ob die alte weg soll
+select r.manr, r.kdnr, t.name, r.art, r.mail, r.xml_version, x.art excel_art
+  from t679erk r
+  left join t056ad t on t.manr = r.manr and t.sart = 'K' and t.adrn = r.kdnr
+  left join tmp_t679erk_20261231 x on x.manr = r.manr and x.kdnr = r.kdnr
+ where r.manr in (30, 70)
+   and not exists (select 1 from tmp_t679erk_20261231 y
+                    where y.manr = r.manr and y.kdnr = r.kdnr and y.art = r.art)
+ order by r.manr, x.art, r.kdnr;
+
+-- 4d) Kunden mit Rechnungen in 2026, die auch nach dem Import keinen Eintrag haben (= bekämen keine E-Rechnung)
+with u as (
+  select s.manr, s.kdnr, max(s.reda) letzte_rechnung, sum(s.vkwert) umsatz_2026
+    from t096stat s
+   where s.manr in (30, 70) and s.sart = 'V' and s.reda >= date '2026-01-01'
+   group by s.manr, s.kdnr
+)
+select u.manr, u.kdnr, t.name, t.land, t.fr3, u.letzte_rechnung, u.umsatz_2026
+  from u
+  left join t056ad t on t.manr = u.manr and t.sart = 'K' and t.adrn = u.kdnr
+ where not exists (select 1 from tmp_t679erk_20261231 x where x.manr = u.manr and x.kdnr = u.kdnr)
+   and not exists (select 1 from t679erk r             where r.manr = u.manr and r.kdnr = u.kdnr)
+ order by u.manr, u.umsatz_2026 desc;
+
+
+-- #####################################################################################
+-- TEIL B: Import am 31.12.2026 (Zeitpunkt mit dem Kunden abstimmen: vor oder nach dem letzten Rechnungslauf)
+-- #####################################################################################
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 5: 4a und 4c wiederholen und mit dem Ergebnis der Vorbereitung vergleichen (Pflege seit dem 28.12.?)
+-- -------------------------------------------------------------------------------------
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 6: Sicherung. Kontrolle: beide Zahlen gleich
+-- -------------------------------------------------------------------------------------
+create table t679erk_bak_20261231 as
+select r.* from t679erk r
+ where r.manr in (30, 70);
+
+select (select count(*) from t679erk r where r.manr in (30, 70)) original
+      ,(select count(*) from t679erk_bak_20261231)               sicherung
+  from dual;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 7: Import (AutoCommit AUS). Erwartete Zeilenzahl = NEU aus 4a + Anzahl Zeilen aus 4b,
+--   abzüglich NICHT_IN_SHCWARE aus Schritt 3.
+--   Schreibt nur Kunden, die es in SHCWare gibt, und nur Einträge mit echter Änderung.
+-- -------------------------------------------------------------------------------------
+merge into t679erk r
+using (select x.manr, x.kdnr, x.art, x.mail, x.druck, x.drucker, x.gutsch
+             ,x.xml_version, x.ausgabedateien, x.sammelmail
+         from tmp_t679erk_20261231 x
+        where exists (select 1 from t056ad t
+                       where t.manr = x.manr and t.sart = 'K' and t.adrn = x.kdnr)) q
+   on (r.manr = q.manr and r.kdnr = q.kdnr and r.art = q.art)
+ when matched then
+      update set r.mail           = nvl(q.mail, r.mail)
+                ,r.druck          = nvl(q.druck, r.druck)
+                ,r.drucker        = nvl(q.drucker, r.drucker)
+                ,r.gutsch         = nvl(q.gutsch, r.gutsch)
+                ,r.xml_version    = nvl(q.xml_version, r.xml_version)
+                ,r.ausgabedateien = nvl(q.ausgabedateien, r.ausgabedateien)
+                ,r.sammelmail     = nvl(q.sammelmail, r.sammelmail)
+       where q.mail           <> nvl(trim(r.mail), '#')
+          or q.druck          <> nvl(trim(r.druck), '#')
+          or q.drucker        <> nvl(trim(r.drucker), '#')
+          or q.gutsch         <> nvl(trim(r.gutsch), '#')
+          or q.xml_version    <> nvl(trim(r.xml_version), '#')
+          or q.ausgabedateien <> nvl(trim(r.ausgabedateien), '#')
+          or q.sammelmail     <> nvl(trim(r.sammelmail), '#')
+ when not matched then
+      insert (manr, kdnr, art, mail, druck, drucker, gutsch, xml_version, ausgabedateien, sammelmail)
+      values (q.manr, q.kdnr, q.art, q.mail, q.druck, q.drucker, q.gutsch, q.xml_version, q.ausgabedateien, q.sammelmail);
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 8: Kontrolle in derselben Sitzung. Erwartet: ZEILEN = GLEICH (2 / 2852 / 2448, abzüglich nicht in SHCWare
+--   vorhandener Kunden aus Schritt 3), FREMD_GEAENDERT = 0 -> commit; sonst rollback;
+--   FREMD_GEAENDERT = Einträge außerhalb der Excel, die sich gegenüber der Sicherung geändert haben (beide Betriebe).
+-- -------------------------------------------------------------------------------------
+select x.manr, x.art, count(*) zeilen
+      ,sum(case when r.kdnr is not null
+                 and (x.mail           is null or x.mail           = r.mail)
+                 and (x.druck          is null or x.druck          = r.druck)
+                 and (x.drucker        is null or x.drucker        = r.drucker)
+                 and (x.gutsch         is null or x.gutsch         = r.gutsch)
+                 and (x.xml_version    is null or x.xml_version    = r.xml_version)
+                 and (x.ausgabedateien is null or x.ausgabedateien = r.ausgabedateien)
+                 and (x.sammelmail     is null or x.sammelmail     = r.sammelmail) then 1 else 0 end) gleich
+      ,sum(case when r.kdnr is null then 1 else 0 end) fehlt
+      ,(select count(*)
+          from (select b.* from t679erk_bak_20261231 b
+                 where not exists (select 1 from tmp_t679erk_20261231 y
+                                    where y.manr = b.manr and y.kdnr = b.kdnr and y.art = b.art)
+                minus
+                select c.* from t679erk c where c.manr in (30, 70))) fremd_geaendert
+  from tmp_t679erk_20261231 x
+  left join t679erk r on r.manr = x.manr and r.kdnr = x.kdnr and r.art = x.art
+ group by x.manr, x.art
+ order by x.manr, x.art;
+
+-- commit;
+-- rollback;
+
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 9: Endkontrolle in einem NEUEN SQL-Fenster (eigene Sitzung = sieht nur bestätigte Daten): Schritt 8 wiederholen.
+--   Danach im SHC679K je Betrieb einen neuen und einen geänderten Kunden ansehen und mit dem Kunden eine Testrechnung
+--   (XR) erzeugen und prüfen. Später löschen: TMP_T679ERK_20261231, nach einigen Wochen T679ERK_BAK_20261231.
+-- -------------------------------------------------------------------------------------
+
+
+-- -------------------------------------------------------------------------------------
+-- RÜCKWEG (nur falls nach dem COMMIT etwas nicht stimmt; verwirft auch alles, was danach im SHC679K gepflegt wurde)
+--   Kontrolle: Zeilenzahl des INSERT = Sicherung aus Schritt 6, dann commit;
+-- -------------------------------------------------------------------------------------
+-- delete from t679erk r where r.manr in (30, 70);
+-- insert into t679erk select b.* from t679erk_bak_20261231 b;
