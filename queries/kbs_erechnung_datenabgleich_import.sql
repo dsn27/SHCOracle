@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Schritt 1 ausgeführt, Schritt 2 vorbereitet. Import erst am 31.12.2026.
+-- Status  : IN ARBEIT 2026-12-28. Schritt 1 und 2 ausgeführt, Schritt 3 (Vorschau) vorbereitet. Import erst am 31.12.2026.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -67,7 +67,7 @@ create table tmp_kd_erechnung_20261231 (
 
 select t.*, t.rowid from tmp_kd_erechnung_20261231 t;
 
--- Kontrolle nach dem Commit. Erwartet:
+-- Kontrolle nach dem Commit (2026-12-28 wie erwartet). Erwartet:
 --   L:  309 /  309, alle übrigen 0
 --   P: 1750 / 1750 / 1750 / 1750 / 102 / 1750 / 1750 / 1225 / 24 / 1750 / 1750 / 312 / 1438
 select x.aktion, count(*) zeilen, count(distinct x.adrn) kunden
@@ -85,3 +85,62 @@ select x.aktion, count(*) zeilen, count(distinct x.adrn) kunden
   from tmp_kd_erechnung_20261231 x
  group by x.aktion
  order by x.aktion;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3: Vorschau je Feld (nur lesend) -> am 31.12. direkt vor dem Import wiederholen
+--   01-10: nur Kunden mit AKTION 'P'. DAVON_PUNKT_STATT_WERT = '.' würde einen echten Wert ersetzen,
+--          EXCEL_LEER = Excel leer, SHCWare gefüllt (z.B. vorhandene Kopie-Adresse).
+--   20-28: Prüfungen, nur Spalte ANZAHL. Erwartet: 20 = 0, 23 = 1, 24 = 262, 25 = 47, 26 = 0, 27 = 0, 28 = 0.
+-- -------------------------------------------------------------------------------------
+with v as (
+  select x.adrn, x.aktion, a.adrn stamm, e.kdnr eintrag
+        ,trim(x.art)            x_art,  trim(e.art)            d_art
+        ,trim(x.mail)           x_mail, trim(e.mail)           d_mail
+        ,trim(x.cc)             x_cc,   trim(e.cc)             d_cc
+        ,trim(x.gutsch)         x_gut,  trim(e.gutsch)         d_gut
+        ,trim(x.ausgabedateien) x_aus,  trim(e.ausgabedateien) d_aus
+        ,trim(x.refnr)          x_ref,  trim(a.refnr)          d_ref
+        ,trim(x.idnr)           x_idn,  trim(a.idnr)           d_idn
+        ,trim(x.leitwegid)      x_lei,  trim(a.leitwegid)      d_lei
+        ,trim(x.s10)            x_s10,  trim(i.inhalt1)        d_s10
+        ,trim(x.s13)            x_s13,  trim(z.inhalt1)        d_s13
+        ,case when upper(trim(a.name)) <> upper(trim(x.name)) then 1 else 0 end name_abw
+        ,case when a.fr3 = 1 then 1 else 0 end inaktiv
+    from tmp_kd_erechnung_20261231 x
+    left join t056ad a   on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+    left join t679erk e  on e.manr = 46 and e.kdnr = x.adrn
+    left join t337infp i on i.manr = 46 and i.sart = 'KND' and i.sart56 = 'K' and i.infokz = 'S10' and i.adrn = x.adrn
+    left join t337infp z on z.manr = 46 and z.sart = 'KND' and z.sart56 = 'K' and z.infokz = 'S13' and z.adrn = x.adrn
+), w as (
+            select '01 ART'            feld, x_art  x, d_art  d from v where aktion = 'P'
+  union all select '02 MAIL'           feld, x_mail x, d_mail d from v where aktion = 'P'
+  union all select '03 CC'             feld, x_cc   x, d_cc   d from v where aktion = 'P'
+  union all select '04 GUTSCH'         feld, x_gut  x, d_gut  d from v where aktion = 'P'
+  union all select '05 AUSGABEDATEIEN' feld, x_aus  x, d_aus  d from v where aktion = 'P'
+  union all select '06 STEUERNR'       feld, x_ref  x, d_ref  d from v where aktion = 'P'
+  union all select '07 USTID'          feld, x_idn  x, d_idn  d from v where aktion = 'P'
+  union all select '08 LEITWEGID'      feld, x_lei  x, d_lei  d from v where aktion = 'P'
+  union all select '09 S10'            feld, x_s10  x, d_s10  d from v where aktion = 'P'
+  union all select '10 S13 ZUGFERD'    feld, x_s13  x, d_s13  d from v where aktion = 'P'
+)
+select w.feld, count(*) anzahl
+      ,sum(case when w.x = w.d or (w.x is null and w.d is null)         then 1 else 0 end) gleich
+      ,sum(case when w.x is not null and w.d is null                    then 1 else 0 end) neu
+      ,sum(case when w.x is not null and w.d is not null and w.x <> w.d then 1 else 0 end) geaendert
+      ,sum(case when w.x = '.' and w.d is not null and w.d <> '.'       then 1 else 0 end) davon_punkt_statt_wert
+      ,sum(case when w.x is null and w.d is not null                    then 1 else 0 end) excel_leer
+  from w
+ group by w.feld
+union all select '20 Kunde fehlt im Stamm',         count(*), null, null, null, null, null from v where stamm is null
+union all select '21 Name abweichend',              count(*), null, null, null, null, null from v where name_abw = 1
+union all select '22 Pflegen, aber inaktiv',        count(*), null, null, null, null, null from v where aktion = 'P' and inaktiv = 1
+union all select '23 Pflegen, ohne Eintrag (neu)',  count(*), null, null, null, null, null from v where aktion = 'P' and eintrag is null
+union all select '24 Loeschen, Art M',              count(*), null, null, null, null, null from v where aktion = 'L' and d_art = 'M'
+union all select '25 Loeschen, Art XR',             count(*), null, null, null, null, null from v where aktion = 'L' and d_art = 'XR'
+union all select '26 Loeschen, ohne Eintrag',       count(*), null, null, null, null, null from v where aktion = 'L' and eintrag is null
+union all select '27 Eintrag, nicht in Excel',      count(*), null, null, null, null, null from t679erk e
+           where e.manr = 46 and not exists (select 1 from tmp_kd_erechnung_20261231 x where x.adrn = e.kdnr)
+union all select '28 Eintrag beim Musterkunden',    count(*), null, null, null, null, null from t679erk e
+            join t070betr b on b.manr = e.manr and to_char(b.defk) = trim(e.kdnr)
+           where e.manr = 46
+ order by 1;
