@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3 ausgeführt, 3b (alte Werte ansehen) vorbereitet. Import erst am 31.12.2026.
+-- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3b ausgeführt, 3c (Einzelfälle) vorbereitet. Import erst am 31.12.2026.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -13,7 +13,8 @@
 -- Regeln  : DRUCK nicht anfassen (in SHCWare gefüllt, in der Excel nicht enthalten).
 --           „löschen“ = nur den Eintrag im SHC679K (T679ERK) entfernen; Kunde, REFNR, IDNR, LEITWEGID, S10, S13 bleiben
 --           (Entscheidung Benutzer 2026-12-28).
--- Offen   : - Darf '.' vorhandene Steuernummern/Leitweg-IDs überschreiben? '.' als USt-ID?
+-- Offen   : - USt-ID bei 24 Kunden '.': Vorschlag leer (' ', Pflichtfeld) statt '.'; bei 32537 und 29811 ist die heutige Nummer
+--             plausibel (9 Ziffern, Prüfziffer stimmt) -> behalten? Kunde entscheidet.
 --           - Leere „EMAIL Kopie“: vorhandenes CC löschen oder behalten (heute 32 Sätze mit CC)?
 -- =====================================================================================
 
@@ -96,6 +97,7 @@ update tmp_kd_erechnung_20261231 x
 commit;
 
 -- 2e) Welche XML-Version haben die 1750 Kunden heute? (nur lesend)
+--     Ergebnis 2026-12-28: 1746 x SHC_XR_3.0, 4 x kein Eintrag -> nur für die neuen Einträge nötig.
 select nvl(x.xml_version, '-') version_neu
       ,case when e.kdnr is null then 'kein Eintrag' else nvl(trim(e.xml_version), 'leer') end version_heute
       ,count(*) anzahl
@@ -172,6 +174,9 @@ union all select '28 Eintrag beim Musterkunden',    count(*), null, null, null, 
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 3b: Welche alten Werte würden bei STEUERNR, USTID, LEITWEGID ersetzt? (nur lesend)
+--   Ergebnis 2026-12-28: LEITWEGID 1748 x '1' -> '.' (nur anderer Platzhalter). STEUERNR 1225 x '.': 1197 davon sind USt-IDs im
+--   falschen Feld, 28 andere Nummern, keine davon als deutsche Steuernummer verwertbar; 379 x gleiche Ziffern, nur andere Schreibweise.
+--   USTID 280 x nur Schreibweise (Leerzeichen, a0, 96), 24 x '.', davon 22 formal ungültig. Keine einzige Nummer inhaltlich geändert.
 --   MUSTER_ALT: Ziffer = 9, Buchstabe = A. BSP_ALT_BYTES zeigt unsichtbare Zeichen (09 Tab, a0 geschütztes Leerzeichen, d/a Umbruch).
 -- -------------------------------------------------------------------------------------
 with v as (
@@ -205,3 +210,45 @@ select m.feld, m.muster_alt, m.neu, count(*) anzahl
   from m
  group by m.feld, m.muster_alt, m.neu
  order by m.feld, count(*) desc, m.muster_alt;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3c: Einzelfälle für den Kunden, Vorlage für die neuen Einträge, Trigger (nur lesend)
+--   Erwartet: Bereich 1 = 4, 2 = 3, 3 = 26, 4 = 4 Zeilen.
+-- -------------------------------------------------------------------------------------
+select '1 neuer Eintrag' bereich, x.adrn kdnr, x.name, 1 anzahl
+      ,'kommt neu als XR dazu' info
+  from tmp_kd_erechnung_20261231 x
+ where x.aktion = 'P'
+   and not exists (select 1 from t679erk e where e.manr = 46 and e.kdnr = x.adrn)
+union all
+select '2 nicht in der Excel', e.kdnr, a.name, 1
+      ,'Art ' || e.art || ', Mail ' || e.mail || ', CC ' || e.cc || ', inaktiv ' || a.fr3
+  from t679erk e
+  left join t056ad a on a.manr = e.manr and a.sart = 'K' and a.adrn = e.kdnr
+ where e.manr = 46
+   and not exists (select 1 from tmp_kd_erechnung_20261231 x where x.adrn = e.kdnr)
+union all
+select '3 Kopie heute, Excel leer', x.adrn, x.name, 1
+      ,'CC ' || e.cc
+  from tmp_kd_erechnung_20261231 x
+  join t679erk e on e.manr = 46 and e.kdnr = x.adrn
+ where x.aktion = 'P' and x.cc is null and trim(e.cc) is not null
+union all
+select '4 Gutschrift N wird J', x.adrn, x.name, 1
+      ,'Mail heute ' || e.mail
+  from tmp_kd_erechnung_20261231 x
+  join t679erk e on e.manr = 46 and e.kdnr = x.adrn
+ where x.aktion = 'P' and trim(e.gutsch) = 'N'
+union all
+select '5 Werte vorhandener XR', null, null, count(*)
+      ,'Druck [' || e.druck || '] Drucker [' || e.drucker || '] Sammelmail [' || e.sammelmail ||
+       '] Manuell [' || e.mversand || '] Zentral [' || e.zentral || '] Skonto [' || e.skonto || ']'
+  from t679erk e
+ where e.manr = 46 and e.art = 'XR'
+ group by e.druck, e.drucker, e.sammelmail, e.mversand, e.zentral, e.skonto
+union all
+select '6 Trigger', null, null, 1
+      ,g.trigger_name || ' / ' || g.status || ' / ' || g.triggering_event
+  from user_triggers g
+ where g.table_name = 'T679ERK'
+ order by 1, 4 desc, 2;
