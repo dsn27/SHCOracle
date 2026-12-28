@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Schritte 1 bis 4a ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Schritte 1 bis 4a und 4c ausgeführt. Import (Teil B) erst am 31.12.2026.
 -- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
@@ -155,7 +155,10 @@ select x.manr, x.kdnr, x.name name_excel, t.name name_shcware, t.fr3, t.plz, t.o
 --   Erwartung aus Schritt 1 (NEU / VORHANDEN): 30/M 0/2, 30/XR 2770/82 (SAMMEL_NEU 3), 70/XR 2427/21 (MAIL_NEU 6, DATEIEN_NEU 11);
 --   4b: 3 Zeilen in Betrieb 30, 14 in Betrieb 70; 4c: 120 x 30/M mit EXCEL_ART XR und 1 x 70/M (30267)
 --   Ergebnis 4a 2026-12-28: wie erwartet, nur 30/XR 2771/81 statt 2770/82 -> ein vorhandener XR-Eintrag in Betrieb 30 steht nicht
---   als XR in der Excel (Einzelfall in 4c ansehen).
+--   als XR in der Excel (30/142083, siehe 4c).
+--   Ergebnis 4c 2026-12-28 (122 Zeilen): 30/142083 (XR an eigene Adresse, fehlt in der Excel, bleibt unverändert); 120 x M -> XR in
+--   Betrieb 30, davon 116 x INVOIC = bisherige Mailadresse, 4 x anders (324333, 325092, 351733, 363246), nirgends leer -> beim
+--   Löschen (7b) bleibt jeder Kunde mit Rechnungsmail im Stamm; 70/30267 (M ohne Mail) hat keinen Kunden in Betrieb 70, Altlast.
 -- 4a) Was macht der Import? NEU + VORHANDEN = Zeilen; die *_NEU-Spalten zählen geänderte Felder vorhandener Einträge
 select x.manr, x.art, count(*) zeilen
       ,sum(case when r.kdnr is null     then 1 else 0 end) neu
