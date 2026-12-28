@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Schritt 1 ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Schritte 1 und 2 ausgeführt. Import (Teil B) erst am 31.12.2026.
 -- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
@@ -89,7 +89,7 @@ create table tmp_t679erk_20261231 (
 
 select t.*, t.rowid from tmp_t679erk_20261231 t;
 
--- Kontrolle nach dem Einfügen und Commit. Erwartet:
+-- Kontrolle nach dem Einfügen und Commit (2026-12-28 wie erwartet). Erwartet:
 --   30 M  :    2 /    2 /    2 eigene 0    / Druck J 0    / Gutsch J 1    / Drucker 0    / XML 0
 --   30 XR : 2852 / 2852 / 2852 eigene 2852 / Druck J 2852 / Gutsch J 2852 / Drucker 2852 / XML 2852
 --   70 XR : 2448 / 2448 / 2448 eigene 2448 / Druck J 2448 / Gutsch J 2448 / Drucker 2448 / XML 2448
