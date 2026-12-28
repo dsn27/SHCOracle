@@ -3,8 +3,9 @@
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
 -- Status  : ENTWURF 2026-12-28, Teil A ausgeführt (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
--- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
---           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
+-- Hinweis : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
+--           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-28): M vorerst NICHT löschen, 7b entfällt.
+--           Offen: Versendet SHCWare dann beides? Bisher hat kein Kunde M und XR zugleich (4e, Quelltext).
 --
 -- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 5.302 Zeilen, keine doppelten Schlüssel: 30/XR 2.852, 30/M 2, 70/XR 2.448.
@@ -255,6 +256,13 @@ select u.manr, u.kdnr, t.name, t.plz, t.ort, t.land, t.idnr, u.letzte_rechnung, 
  order by u.umsatz desc;
 
 
+-- 4e) Wie wählt SHCWare die Versandart, wenn ein Kunde M und XR hat? (Quelltextstellen zu T679ERK)
+select s.name, s.type, s.line, trim(s.text) text
+  from user_source s
+ where upper(s.text) like '%T679ERK%'
+ order by s.name, s.type, s.line;
+
+
 -- #####################################################################################
 -- TEIL B: Import am 31.12.2026 (Zeitpunkt mit dem Kunden abstimmen: vor oder nach dem letzten Rechnungslauf)
 -- #####################################################################################
@@ -307,7 +315,7 @@ using (select x.manr, x.kdnr, x.art, x.mail, x.druck, x.drucker, x.gutsch
       values (q.manr, q.kdnr, q.art, q.mail, q.druck, q.drucker, q.gutsch, q.xml_version, q.ausgabedateien, q.sammelmail);
 
 
--- 7b) NUR WENN VOM KUNDEN BESTÄTIGT: alte Mail-Einträge (M) der Kunden löschen, die laut Excel auf XR wechseln
+-- 7b) ENTFÄLLT VORERST (Benutzer 2026-12-28), nur bei späterer Bestätigung: alte Mail-Einträge (M) der Kunden löschen, die laut Excel auf XR wechseln
 --     (erwartet: 120; gleiche Sitzung wie 7, noch vor dem commit)
 -- delete from t679erk r
 --  where r.manr in (30, 70) and r.art = 'M'
