@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Schritte 1 bis 4a und 4c ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Teil A ausgeführt (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
 -- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
@@ -209,19 +209,48 @@ select r.manr, r.kdnr, t.name, r.art, x.art excel_art, r.mail mail_bisher, k.inv
                     where y.manr = r.manr and y.kdnr = r.kdnr and y.art = r.art)
  order by r.manr, r.art desc, 8, r.kdnr;
 
--- 4d) Kunden mit Rechnungen in 2026, die auch nach dem Import keinen Eintrag haben (= bekämen keine E-Rechnung)
+-- 4d) Kunden mit Rechnungen in 2026, die auch nach dem Import keinen Eintrag haben (zusammengefasst, einzeln > 10.000 Zeilen)
+--     Ergebnis 2026-12-28: keiner davon hat eine Rechnungsmail INVOIC -> die Excel enthält alle Kunden mit INVOIC.
+--     Ohne INVOIC: 30 mit USt-ID 458 Kunden (170 seit Oktober, 8,0 Mio.), 30 ohne USt-ID 9.662 (5,2 Mio.), 70 ohne USt-ID 9.
 with u as (
-  select s.manr, s.kdnr, max(s.reda) letzte_rechnung, sum(s.vkwert) umsatz_2026
+  select s.manr, s.kdnr, max(s.reda) letzte_rechnung, sum(s.vkwert) umsatz
+    from t096stat s
+   where s.manr in (30, 70) and s.sart = 'V' and s.reda >= date '2026-01-01'
+   group by s.manr, s.kdnr
+), k as (
+  select u.manr, u.kdnr, u.letzte_rechnung, u.umsatz
+        ,case when exists (select 1 from t042wkom w
+                            where w.manr = u.manr and w.sart = 'K' and w.adrn = u.kdnr
+                              and w.persnr = 0 and upper(w.art) = 'INVOIC'
+                              and trim(w.nr) is not null) then 'ja' else 'nein' end rechnungsmail
+        ,case when length(trim(t.idnr)) > 1 then 'ja' else 'nein' end ust_id
+    from u
+    left join t056ad t on t.manr = u.manr and t.sart = 'K' and t.adrn = u.kdnr
+   where not exists (select 1 from tmp_t679erk_20261231 x where x.manr = u.manr and x.kdnr = u.kdnr)
+     and not exists (select 1 from t679erk r             where r.manr = u.manr and r.kdnr = u.kdnr)
+)
+select k.manr, k.rechnungsmail, k.ust_id, count(*) kunden
+      ,sum(case when k.letzte_rechnung >= date '2026-10-01' then 1 else 0 end) davon_seit_oktober
+      ,round(sum(k.umsatz)) umsatz_2026
+      ,min(k.kdnr) bsp_von, max(k.kdnr) bsp_bis
+  from k
+ group by k.manr, k.rechnungsmail, k.ust_id
+ order by k.manr, k.rechnungsmail, k.ust_id;
+
+-- 4d2) Die Firmen (mit USt-ID) daraus als Liste für den Kunden (erwartet: 458 Zeilen, nach Umsatz sortiert)
+with u as (
+  select s.manr, s.kdnr, max(s.reda) letzte_rechnung, sum(s.vkwert) umsatz
     from t096stat s
    where s.manr in (30, 70) and s.sart = 'V' and s.reda >= date '2026-01-01'
    group by s.manr, s.kdnr
 )
-select u.manr, u.kdnr, t.name, t.land, t.fr3, u.letzte_rechnung, u.umsatz_2026
+select u.manr, u.kdnr, t.name, t.plz, t.ort, t.land, t.idnr, u.letzte_rechnung, round(u.umsatz, 2) umsatz_2026
   from u
-  left join t056ad t on t.manr = u.manr and t.sart = 'K' and t.adrn = u.kdnr
- where not exists (select 1 from tmp_t679erk_20261231 x where x.manr = u.manr and x.kdnr = u.kdnr)
+  join t056ad t on t.manr = u.manr and t.sart = 'K' and t.adrn = u.kdnr
+ where length(trim(t.idnr)) > 1
+   and not exists (select 1 from tmp_t679erk_20261231 x where x.manr = u.manr and x.kdnr = u.kdnr)
    and not exists (select 1 from t679erk r             where r.manr = u.manr and r.kdnr = u.kdnr)
- order by u.manr, u.umsatz_2026 desc;
+ order by u.umsatz desc;
 
 
 -- #####################################################################################
