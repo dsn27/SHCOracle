@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Schritte 1 und 2 ausgeführt. Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Schritte 1 bis 3 ausgeführt (3b offen). Import (Teil B) erst am 31.12.2026.
 -- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
@@ -109,8 +109,10 @@ select x.manr, x.art, count(*) zeilen, count(distinct x.kdnr) kunden, count(x.ma
 -- Schritt 3: Passen die Kunden, und sind ihre Stammdaten reif für eine XRechnung? (nur lesend)
 --   Soll 0: NICHT_IN_SHCWARE. NAME_ABWEICHEND und INAKTIV ansehen (3b).
 --   LEITWEG_LEER: XRechnung verlangt immer eine Käuferreferenz (BT-10, Regel BR-DE-15); SHCWare füllt sie aus
---   T056AD.LEITWEGID. Betrieb 70 hat dort seit 22.12. mindestens '.', Betrieb 30 wurde nie geprüft!
+--   T056AD.LEITWEGID, Platzhalter ist '.'.
 --   PLZ/Ort des Käufers sind ebenfalls Pflicht. Land leer = Land aus dem Betriebsstamm.
+--   Ergebnis 2026-12-28: alle Kunden vorhanden, Leitweg-ID bei allen XR-Kunden gefüllt (30: 2805 x '.', 70: 2431 x '.'), nur 1 x
+--   leer bei einem M-Kunden (unkritisch); Land überall ok. Einzelfälle (3b): inaktiv 2/7, Name abweichend 3/0, PLZ leer 1/3, Ort leer 1/1.
 -- -------------------------------------------------------------------------------------
 select x.manr, x.art, count(*) zeilen
       ,sum(case when t.adrn is null then 1 else 0 end) nicht_in_shcware
