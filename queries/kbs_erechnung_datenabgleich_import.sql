@@ -9,7 +9,10 @@
 --           Alle 'P': ART XR, Mail an die eigene Adresse, GUTSCH J, AUSGABEDATEIEN XML, LEITWEGID '.', S10 = 3.
 --           Spalten ohne Tabelle/Feld in Zeile 1/2 (Mail, EmailInvoic, Land, ILN, KULI, VERB, LNR) sind nur Info.
 -- Regeln  : XML_VERSION und DRUCK nicht anfassen (in SHCWare gefüllt, in der Excel leer bzw. nicht enthalten).
--- Offen   : - Was heißt „löschen“ genau (Annahme: nur der Satz in T679ERK)?
+--           „löschen“ = nur den Eintrag im SHC679K (T679ERK) entfernen; Kunde, REFNR, IDNR, LEITWEGID, S10, S13 bleiben
+--           (Entscheidung Benutzer 2026-12-28).
+-- Offen   : - Hat der Musterkunde (T070BETR.DEFK) einen Eintrag in T679ERK? Bei BS gilt der laut Quelltext für alle Kunden ohne
+--             eigenen Eintrag, also auch für die gelöschten -> in der Vorschau prüfen.
 --           - Darf '.' vorhandene Steuernummern/Leitweg-IDs überschreiben? '.' als USt-ID?
 --           - Leere „EMAIL Kopie“: vorhandenes CC löschen oder behalten (heute 32 Sätze mit CC)?
 -- =====================================================================================
