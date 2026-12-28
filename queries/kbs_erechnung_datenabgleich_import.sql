@@ -8,7 +8,9 @@
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
 --           Alle 'P': ART XR, Mail an die eigene Adresse, GUTSCH J, AUSGABEDATEIEN XML, LEITWEGID '.', S10 = 3.
 --           Spalten ohne Tabelle/Feld in Zeile 1/2 (Mail, EmailInvoic, Land, ILN, KULI, VERB, LNR) sind nur Info.
--- Regeln  : XML_VERSION und DRUCK nicht anfassen (in SHCWare gefüllt, in der Excel leer bzw. nicht enthalten).
+--           Neue Fassung vom 2026-12-28, 14:44: Zelle für Zelle verglichen, einziger Unterschied XML_VERSION = SHC_XR_3.0 bei allen 'P'
+--           (und Spalte L jetzt eindeutig als AUSGABEDATEIEN beschriftet) -> Hilfstabelle per Schritt 2d ergänzt.
+-- Regeln  : DRUCK nicht anfassen (in SHCWare gefüllt, in der Excel nicht enthalten).
 --           „löschen“ = nur den Eintrag im SHC679K (T679ERK) entfernen; Kunde, REFNR, IDNR, LEITWEGID, S10, S13 bleiben
 --           (Entscheidung Benutzer 2026-12-28).
 -- Offen   : - Darf '.' vorhandene Steuernummern/Leitweg-IDs überschreiben? '.' als USt-ID?
@@ -83,6 +85,27 @@ select x.aktion, count(*) zeilen, count(distinct x.adrn) kunden
   from tmp_kd_erechnung_20261231 x
  group by x.aktion
  order by x.aktion;
+
+-- 2d) Neue Excel-Fassung: XML_VERSION nachtragen (ändert nur die Hilfstabelle, erwartet: 1750 Zeilen)
+alter table tmp_kd_erechnung_20261231 add (xml_version varchar2(25));
+
+update tmp_kd_erechnung_20261231 x
+   set x.xml_version = 'SHC_XR_3.0'
+ where x.aktion = 'P';
+
+commit;
+
+-- 2e) Welche XML-Version haben die 1750 Kunden heute? (nur lesend)
+select nvl(x.xml_version, '-') version_neu
+      ,case when e.kdnr is null then 'kein Eintrag' else nvl(trim(e.xml_version), 'leer') end version_heute
+      ,count(*) anzahl
+      ,min(x.adrn) bsp_kunde
+  from tmp_kd_erechnung_20261231 x
+  left join t679erk e on e.manr = 46 and e.kdnr = x.adrn
+ where x.aktion = 'P'
+ group by nvl(x.xml_version, '-')
+         ,case when e.kdnr is null then 'kein Eintrag' else nvl(trim(e.xml_version), 'leer') end
+ order by 3 desc;
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 3: Vorschau je Feld (nur lesend) -> am 31.12. direkt vor dem Import wiederholen
