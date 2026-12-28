@@ -5,7 +5,7 @@
 -- Status  : ENTWURF 2026-12-28, Teil A ausgeführt (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
 -- Hinweis : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-28): M vorerst NICHT löschen, 7b entfällt.
---           Offen: Versendet SHCWare dann beides? Bisher hat kein Kunde M und XR zugleich (4e, Quelltext).
+--           SHCWare versendet dann beides (4f): Mail an den Kunden wie bisher, XRechnung zusätzlich an die eigene Adresse.
 --
 -- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 5.302 Zeilen, keine doppelten Schlüssel: 30/XR 2.852, 30/M 2, 70/XR 2.448.
@@ -358,6 +358,24 @@ select '5 Quelltext', null, rtrim(src.text, chr(10) || chr(13) || ' '), src.line
   from src
  where exists (select 1 from tr where src.line between tr.line - 12 and tr.line + 8)
  order by 1, 2, 4;
+--   Ergebnis 4g 2026-12-28: Musterkunde (100000) weder in der Excel noch in T679ERK. Sammelrechnungen unkritisch: von rund 9.200
+--   Rechnungen 2026 an künftige XR-Kunden hatten nur 3 mehrere Lieferungen. Abweichende Mail: nur 1 Auftrag (T381ZUSA), keine R-MAIL.
+--   Versendete XR bisher (Status 4): 30: 87 eigene / 172 andere Adresse, 70: 30 / 28 -> Zeitraum prüfen (4h).
+
+-- 4h) Wann gingen XRechnungen zuletzt an andere Adressen, und steht bei diesen Kunden heute die eigene Adresse?
+select p.manr, p.status
+      ,case when lower(p.mail) like 'rechnungsversand@%' then 'eigene Adresse' else 'andere Adresse' end versand_an
+      ,case when e.kdnr is null then 'kein XR-Eintrag'
+            when lower(e.mail) like 'rechnungsversand@%' then 'eigene Adresse' else 'Kundenadresse' end eintrag_heute
+      ,count(*) anzahl, count(distinct p.kdnr) kunden, min(p.fdatum) von, max(p.fdatum) bis
+  from t679erp p
+  left join t679erk e on e.manr = p.manr and e.kdnr = p.kdnr and e.art = 'XR'
+ where p.manr in (30, 70) and p.art = 'XR' and p.status <> '9'
+ group by p.manr, p.status
+      ,case when lower(p.mail) like 'rechnungsversand@%' then 'eigene Adresse' else 'andere Adresse' end
+      ,case when e.kdnr is null then 'kein XR-Eintrag'
+            when lower(e.mail) like 'rechnungsversand@%' then 'eigene Adresse' else 'Kundenadresse' end
+ order by 1, 3, 2, 4;
 
 
 -- #####################################################################################
