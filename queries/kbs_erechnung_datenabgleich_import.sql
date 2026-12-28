@@ -16,7 +16,8 @@
 --           Entscheidungen Benutzer 2026-12-28: '.' wird übernommen, auch als USt-ID; USt-ID bei 32537 und 29811 sowie Steuernummer bei
 --           34058 behalten; 21 USt-IDs mit falscher Prüfziffer entfernen (umgesetzt als '.', Schritt 3d).
 --           Leere „EMAIL Kopie“ = vorhandenes CC behalten (26 Kunden, Benutzer 2026-12-28).
--- Offen   : - Kunde klärt: 29538 (EGU) fehlt in der Excel; manueller Versand (MVERSAND 'J') bei 17212, 17863, 29235, 29357, 31546.
+--           29538 (EGU) fehlt in der Excel, vom Benutzer gemeldet: direkt in SHCWare nachgepflegt -> der Import fasst ihn nicht an.
+-- Offen   : - Kunde klärt: manueller Versand (MVERSAND 'J') bei 17212, 17863, 29235, 29357, 31546.
 -- =====================================================================================
 
 -- -------------------------------------------------------------------------------------
