@@ -436,6 +436,8 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   `ART` M = eMail, XR …; mehrere Arten je Kunde möglich → Duplikate beim Join), Zusatzinfos
   `T337INFP` `INFOKZ` `S10` = Rechnungskennzeichen, `S13` = ZUGFeRD, `LNR`, `REUST`;
   Branche = `T065SCH` `SART = 'BRANCHE'`, `SCHL = T056AD.KDSTAT`, Text in `TEXT4`.
+  Geprüft 2026-12-28 (KBS, MANR 46): 2.058 Sätze in `T679ERK`, **kein Kunde mit mehreren Arten**: 262 × `M`, 1.796 × `XR`.
+  `XML_VERSION` ist bei allen `XR` gefüllt (bei `M` leer), `DRUCK` immer; `AUSGABEDATEIEN` bei `XR` fast immer leer (= alles).
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
