@@ -2,7 +2,7 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Schritte 1 bis 3 ausgeführt (3b offen). Import (Teil B) erst am 31.12.2026.
+-- Status  : ENTWURF 2026-12-28, Schritte 1 bis 3b ausgeführt. Import (Teil B) erst am 31.12.2026.
 -- OFFEN   : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
 --           Schlüssel -> der Import ändert M nicht, sondern legt XR daneben an. Kunde muss entscheiden: M löschen (7b) oder nicht.
 --
@@ -131,7 +131,9 @@ select x.manr, x.art, count(*) zeilen
  group by x.manr, x.art
  order by x.manr, x.art;
 
--- 3b) Auffällige Kunden einzeln (ohne Leitweg-ID, das wäre evtl. ganz Betrieb 30)
+-- 3b) Auffällige Kunden einzeln
+--     Ergebnis 2026-12-28 (16 Zeilen): 9 inaktiv, 3 Namen nur andere Schreibweise/Sonderzeichen -> kein falscher Kunde.
+--     Vom Kunden im Stamm zu ergänzen: PLZ/Ort 30/367432, 70/300940; PLZ 70/300372, 70/302276 (Malta, Land steht auf D).
 select x.manr, x.kdnr, x.name name_excel, t.name name_shcware, t.fr3, t.plz, t.ort, t.land
       ,case when t.adrn is null then 'nicht in SHCWare'
             when upper(trim(t.name)) <> upper(trim(x.name)) then 'Name abweichend'
