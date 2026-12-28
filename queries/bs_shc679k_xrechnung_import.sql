@@ -291,6 +291,75 @@ select q.name, q.line, rtrim(q.text, chr(10) || chr(13) || ' ') text
  order by q.name, q.line;
 
 
+--   Ergebnis 4f 2026-12-28 (BS):
+--   - M und XR nebeneinander ist vorgesehen (SHC_RAMAIL Z. 1244): je Eintrag eine Versandposition, der Kunde bekommt also weiter die Mail.
+--   - Update_Mail_Adresse (Z. 5867, Aufruf aus SHC679 „Mail-Adressen aktualisieren“) filtert nicht nach ART: bei Kunden mit M und XR
+--     bekommen beide Positionen dieselbe Adresse -> bei den 120 Kunden nicht verwenden.
+--   - fGetAbwMailadresse (Z. 3683): Rechnungsmail am Auftrag (T381ZUSA) bzw. R-MAIL der Lieferanschrift geht vor T679ERK.MAIL.
+--   - SHC_FAKT.isLaufWechsel (Z. 8928): Kunde mit XR -> nur EINE Lieferung je Rechnung, also evtl. keine Sammelrechnungen mehr!
+--   - Einträge des Musterkunden (T070BETR.DEFK) gelten für alle Kunden ohne eigenen Eintrag derselben Art.
+
+-- 4g) Wie stark wirkt sich das aus? (Musterkunde in der Liste? Sammelrechnungen? XR an fremde Adressen? Aufruf von isLaufWechsel)
+with li as (
+  select l.manr, l.renr, l.kdnr, count(*) lieferungen
+    from t082auli l
+    join t084resu r on r.manr = l.manr and r.renr = l.renr
+   where l.manr in (30, 70) and r.reda >= date '2026-01-01'
+   group by l.manr, l.renr, l.kdnr
+), k as (
+  select x.manr, x.kdnr
+        ,case when e.kdnr is null then 'kuenftig XR' else 'heute schon XR' end gruppe
+    from tmp_t679erk_20261231 x
+    left join t679erk e on e.manr = x.manr and e.kdnr = x.kdnr and e.art = 'XR'
+   where x.art = 'XR'
+), src as (
+  select /*+ materialize */ s.name, s.line, s.text
+    from user_source s
+   where s.type = 'PACKAGE BODY' and s.name = 'SHC_FAKT'
+), tr as (
+  select src.line from src where upper(src.text) like '%ISLAUFWECHSEL%'
+)
+select '1 Musterkunde' bereich, b.manr betrieb
+      ,'DEFK ' || b.defk || ' (Anzahl = Eintraege in Excel, Kunden = Eintraege in T679ERK)' info
+      ,(select count(*) from tmp_t679erk_20261231 x where x.manr = b.manr and x.kdnr = to_char(b.defk)) anzahl
+      ,(select count(*) from t679erk e              where e.manr = b.manr and e.kdnr = to_char(b.defk)) kunden
+  from t070betr b
+ where b.manr in (30, 70)
+union all
+select '2 Rechnungen 2026', li.manr
+      ,k.gruppe || case when li.lieferungen > 1 then ': mehrere Lieferungen' else ': eine Lieferung' end
+      ,count(*), count(distinct li.kdnr)
+  from li
+  join k on k.manr = li.manr and k.kdnr = li.kdnr
+ group by li.manr, k.gruppe || case when li.lieferungen > 1 then ': mehrere Lieferungen' else ': eine Lieferung' end
+union all
+select '3 XR-Versand bisher', p.manr
+      ,case when lower(p.mail) like 'rechnungsversand@%' then 'eigene Adresse'
+            when trim(p.mail) is null then 'ohne Mail' else 'andere Adresse' end || ', Status ' || p.status
+      ,count(*), count(distinct p.kdnr)
+  from t679erp p
+ where p.manr in (30, 70) and p.art = 'XR'
+ group by p.manr
+      ,case when lower(p.mail) like 'rechnungsversand@%' then 'eigene Adresse'
+            when trim(p.mail) is null then 'ohne Mail' else 'andere Adresse' end || ', Status ' || p.status
+union all
+select '4 abweichende Mail', w.manr, 'R-MAIL an Lieferanschrift', count(*), count(distinct w.adrn)
+  from t042wkom w
+ where w.manr in (30, 70) and w.sart = 'AN' and upper(w.art) = 'R-MAIL' and trim(w.nr) is not null
+ group by w.manr
+union all
+select '4 abweichende Mail', a.manr, 'Rechnungsmail am Auftrag', count(*), count(distinct a.kdnr)
+  from t381zusa z
+  join t081auk a on a.manr = z.manr and a.ainr = z.ainr
+ where z.manr in (30, 70) and trim(z.rechnungsmail) is not null
+ group by a.manr
+union all
+select '5 Quelltext', null, rtrim(src.text, chr(10) || chr(13) || ' '), src.line, null
+  from src
+ where exists (select 1 from tr where src.line between tr.line - 12 and tr.line + 8)
+ order by 1, 2, 4;
+
+
 -- #####################################################################################
 -- TEIL B: Import am 31.12.2026 (Zeitpunkt mit dem Kunden abstimmen: vor oder nach dem letzten Rechnungslauf)
 -- #####################################################################################
