@@ -324,6 +324,7 @@ select '2 Manueller Versand', null, e.kdnr
 --   Erwartet abweichend wegen 3d: STEUERNR davon Punkt 1224, USTID davon Punkt 43. Zusätzlich 4b.
 -- -------------------------------------------------------------------------------------
 -- 4b) Wie viele Zeilen fassen 6a bis 6c an? (Zahlen notieren, sie müssen in Schritt 6 genauso herauskommen)
+--     Generalprobe 2026-12-28: 309 / 1750 / 1750 / 0
 select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
          where e.manr = 46 and x.aktion = 'L')                                                  loeschen_6a
       ,(select count(*) from tmp_kd_erechnung_20261231 x
