@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3d ausgeführt, 3e (Trigger) vorbereitet. Import erst am 31.12.2026.
+-- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3d ausgeführt, 3e (Trigger) vorbereitet, Teil B als Entwurf (nur mit Testdaten geprüft). Import erst am 31.12.2026.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -15,7 +15,9 @@
 --           (Entscheidung Benutzer 2026-12-28).
 --           Entscheidungen Benutzer 2026-12-28: '.' wird übernommen, auch als USt-ID; USt-ID bei 32537 und 29811 sowie Steuernummer bei
 --           34058 behalten; 21 USt-IDs mit falscher Prüfziffer entfernen (umgesetzt als '.', Schritt 3d).
--- Offen   : - Leere „EMAIL Kopie“: vorhandenes CC löschen oder behalten (heute 32 Sätze mit CC)?
+--           Leere „EMAIL Kopie“ = vorhandenes CC behalten (26 Kunden, Benutzer 2026-12-28).
+-- Offen   : - Trigger-Code aus 3e lesen (vor Teil B).
+--           - Kunde klärt: 29538 (EGU) fehlt in der Excel, 5 x XR mit manuellem Versand.
 -- =====================================================================================
 
 -- -------------------------------------------------------------------------------------
@@ -310,3 +312,140 @@ select '2 Manueller Versand', null, e.kdnr
  where e.manr = 46
    and e.mversand = 'J'
  order by 1, 2, 3;
+
+-- #####################################################################################
+-- TEIL B: IMPORT AM 31.12.2026 (erst nach Freigabe; Zeitpunkt zum Rechnungslauf mit dem Kunden abstimmen)
+--   Voraussetzung: Trigger-Code aus 3e gelesen. AutoCommit AUS, Schritt 6 und 7 im selben Fenster.
+-- #####################################################################################
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 4: Schritt 3 (Vorschau) wiederholen und mit dem Ergebnis vom 28.12. vergleichen
+--   Erwartet abweichend wegen 3d: STEUERNR davon Punkt 1224, USTID davon Punkt 43. Zusätzlich 4b.
+-- -------------------------------------------------------------------------------------
+-- 4b) Wie viele Zeilen fassen 6a bis 6c an? (Zahlen notieren, sie müssen in Schritt 6 genauso herauskommen)
+select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
+         where e.manr = 46 and x.aktion = 'L')                                                  loeschen_6a
+      ,(select count(*) from tmp_kd_erechnung_20261231 x
+          left join t679erk e on e.manr = 46 and e.kdnr = x.adrn and e.art = x.art
+         where x.aktion = 'P'
+           and (e.kdnr is null
+                or x.mail                  <> nvl(trim(e.mail), '#')
+                or nvl(x.cc, nvl(trim(e.cc), '#')) <> nvl(trim(e.cc), '#')
+                or x.gutsch                <> nvl(trim(e.gutsch), '#')
+                or x.ausgabedateien        <> nvl(trim(e.ausgabedateien), '#')
+                or x.xml_version           <> nvl(trim(e.xml_version), '#')))                   pflegen_6b
+      ,(select count(*) from tmp_kd_erechnung_20261231 x
+          join t056ad t on t.manr = 46 and t.sart = 'K' and t.adrn = x.adrn
+         where x.aktion = 'P'
+           and (x.refnr                    <> nvl(trim(t.refnr), '#')
+                or x.idnr                  <> nvl(trim(t.idnr), '#')
+                or x.leitwegid             <> nvl(trim(t.leitwegid), '#')))                     stamm_6c
+      ,(select count(*) from tmp_kd_erechnung_20261231 x
+          join t679erk e on e.manr = 46 and e.kdnr = x.adrn
+         where x.aktion = 'P' and e.art <> 'XR')                                                andere_art_soll_0
+  from dual;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 5: Sicherung. Kontrolle: Original = Sicherung, T056AD 1750
+-- -------------------------------------------------------------------------------------
+create table t679erk_bak_20261231 as
+select e.* from t679erk e
+ where e.manr = 46;
+
+create table t056ad_bak_20261231 as
+select t.* from t056ad t
+ where t.manr = 46 and t.sart = 'K'
+   and t.adrn in (select x.adrn from tmp_kd_erechnung_20261231 x where x.aktion = 'P');
+
+select (select count(*) from t679erk e where e.manr = 46) erk_original
+      ,(select count(*) from t679erk_bak_20261231)        erk_sicherung
+      ,(select count(*) from t056ad_bak_20261231)         stamm_sicherung
+  from dual;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 6: Änderungen (noch kein Commit)
+-- -------------------------------------------------------------------------------------
+-- 6a) „löschen“: nur der Eintrag im SHC679K (erwartet: LOESCHEN_6A, am 28.12. 309)
+delete from t679erk e
+ where e.manr = 46
+   and exists (select 1 from tmp_kd_erechnung_20261231 x
+                where x.adrn = e.kdnr and x.aktion = 'L');
+
+-- 6b) Pflegen und neu anlegen (erwartet: PFLEGEN_6B). Leere „EMAIL Kopie“ = vorhandenes CC behalten.
+merge into t679erk e
+using (select x.adrn, x.art, x.mail, x.cc, x.gutsch, x.ausgabedateien, x.xml_version
+         from tmp_kd_erechnung_20261231 x
+        where x.aktion = 'P') q
+   on (e.manr = 46 and e.kdnr = q.adrn and e.art = q.art)
+ when matched then
+      update set e.mail           = q.mail
+                ,e.cc             = nvl(q.cc, e.cc)
+                ,e.gutsch         = q.gutsch
+                ,e.ausgabedateien = q.ausgabedateien
+                ,e.xml_version    = q.xml_version
+       where q.mail               <> nvl(trim(e.mail), '#')
+          or nvl(q.cc, nvl(trim(e.cc), '#')) <> nvl(trim(e.cc), '#')
+          or q.gutsch             <> nvl(trim(e.gutsch), '#')
+          or q.ausgabedateien     <> nvl(trim(e.ausgabedateien), '#')
+          or q.xml_version        <> nvl(trim(e.xml_version), '#')
+ when not matched then
+      insert (manr, kdnr, art, mail, cc, gutsch, ausgabedateien, xml_version, druck)
+      values (46, q.adrn, q.art, q.mail, q.cc, q.gutsch, q.ausgabedateien, q.xml_version, 'N');
+
+-- 6c) Kundenstamm: Steuernummer, USt-ID, Leitweg-ID in einem Schritt (erwartet: STAMM_6C)
+--     Jede geänderte Zeile wird per Trigger für DATEV vorgemerkt -> Buchhaltung vorher informieren.
+merge into t056ad t
+using (select x.adrn, x.refnr, x.idnr, x.leitwegid
+         from tmp_kd_erechnung_20261231 x
+        where x.aktion = 'P') q
+   on (t.manr = 46 and t.sart = 'K' and t.adrn = q.adrn)
+ when matched then
+      update set t.refnr     = q.refnr
+                ,t.idnr      = q.idnr
+                ,t.leitwegid = q.leitwegid
+       where q.refnr     <> nvl(trim(t.refnr), '#')
+          or q.idnr      <> nvl(trim(t.idnr), '#')
+          or q.leitwegid <> nvl(trim(t.leitwegid), '#');
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 7: Kontrolle in derselben Sitzung
+--   Erwartet: 0 / 1750 / 1750 / 0 / 128 -> commit; sonst rollback;
+--   (CC: 102 Metro-Kunden neu + 26 behaltene)
+-- -------------------------------------------------------------------------------------
+select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
+         where e.manr = 46 and x.aktion = 'L')                                                  noch_nicht_geloescht
+      ,(select count(*) from tmp_kd_erechnung_20261231 x
+          join t679erk e on e.manr = 46 and e.kdnr = x.adrn and e.art = x.art
+         where x.aktion = 'P' and e.mail = x.mail and e.gutsch = x.gutsch
+           and e.ausgabedateien = x.ausgabedateien and e.xml_version = x.xml_version
+           and (x.cc is null or e.cc = x.cc))                                                   erk_gleich
+      ,(select count(*) from tmp_kd_erechnung_20261231 x
+          join t056ad t on t.manr = 46 and t.sart = 'K' and t.adrn = x.adrn
+         where x.aktion = 'P' and trim(t.refnr) = x.refnr and trim(t.idnr) = x.idnr
+           and trim(t.leitwegid) = x.leitwegid)                                                 stamm_gleich
+      ,(select count(*) from (select b.* from t679erk_bak_20261231 b
+                               where not exists (select 1 from tmp_kd_erechnung_20261231 x where x.adrn = b.kdnr)
+                              minus
+                              select e.* from t679erk e where e.manr = 46))                     fremde_geaendert
+      ,(select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
+         where e.manr = 46 and x.aktion = 'P' and trim(e.cc) is not null)                       mit_cc
+  from dual;
+
+-- commit;
+-- rollback;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 8: Schritt 7 in einem NEUEN SQL-Fenster wiederholen, dann im SHCWare einen neuen, einen geänderten und einen gelöschten
+--   Kunden ansehen und mit dem Kunden eine Testrechnung (XR) prüfen. Später löschen: TMP_KD_ERECHNUNG_20261231, nach einigen
+--   Wochen die beiden Sicherungen.
+-- -------------------------------------------------------------------------------------
+
+-- -------------------------------------------------------------------------------------
+-- RÜCKWEG (nur falls nach dem COMMIT etwas nicht stimmt; verwirft auch spätere Pflege dieser Felder)
+-- -------------------------------------------------------------------------------------
+-- delete from t679erk e where e.manr = 46;
+-- insert into t679erk select b.* from t679erk_bak_20261231 b;
+-- merge into t056ad t using t056ad_bak_20261231 b on (t.manr = b.manr and t.sart = b.sart and t.adrn = b.adrn)
+--  when matched then update set t.refnr = b.refnr, t.idnr = b.idnr, t.leitwegid = b.leitwegid
+--   where nvl(t.refnr, '#') <> nvl(b.refnr, '#') or nvl(t.idnr, '#') <> nvl(b.idnr, '#')
+--      or nvl(t.leitwegid, '#') <> nvl(b.leitwegid, '#');
