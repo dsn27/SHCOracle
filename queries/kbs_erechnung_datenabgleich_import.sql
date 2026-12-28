@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Schritt 1 und 2 ausgeführt, Schritt 3 (Vorschau) vorbereitet. Import erst am 31.12.2026.
+-- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3 ausgeführt, 3b (alte Werte ansehen) vorbereitet. Import erst am 31.12.2026.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -11,9 +11,7 @@
 -- Regeln  : XML_VERSION und DRUCK nicht anfassen (in SHCWare gefüllt, in der Excel leer bzw. nicht enthalten).
 --           „löschen“ = nur den Eintrag im SHC679K (T679ERK) entfernen; Kunde, REFNR, IDNR, LEITWEGID, S10, S13 bleiben
 --           (Entscheidung Benutzer 2026-12-28).
--- Offen   : - Hat der Musterkunde (T070BETR.DEFK) einen Eintrag in T679ERK? Bei BS gilt der laut Quelltext für alle Kunden ohne
---             eigenen Eintrag, also auch für die gelöschten -> in der Vorschau prüfen.
---           - Darf '.' vorhandene Steuernummern/Leitweg-IDs überschreiben? '.' als USt-ID?
+-- Offen   : - Darf '.' vorhandene Steuernummern/Leitweg-IDs überschreiben? '.' als USt-ID?
 --           - Leere „EMAIL Kopie“: vorhandenes CC löschen oder behalten (heute 32 Sätze mit CC)?
 -- =====================================================================================
 
@@ -23,7 +21,7 @@
 --   Nur 1 Satz mit eigener Adresse rechnungsversand@..., alle anderen mit anderer oder ohne Mail. AUSGABEDATEIEN bei XR
 --   fast immer leer (= alles, nur 7 x XML, 3 x ALL). XML_VERSION bei allen XR, DRUCK bei allen Sätzen gefüllt.
 --   GUTSCH bei M: 166 J / 93 N / 3 leer = passt zu den „löschen“-Zeilen der Excel (213 J / 93 N / 3 leer)
---   -> vermutlich fallen alle M und 47 XR weg, 1.749 XR werden geändert, 1 Kunde ist neu (Vorschau prüft das).
+--   -> alle M und 47 XR fallen weg (in Schritt 3 bestätigt), 1.746 XR bleiben, 4 Kunden sind neu, 3 stehen nicht in der Excel.
 -- -------------------------------------------------------------------------------------
 select x.art
       ,nvl(trim(x.ausgabedateien), '-')                    ausgabe
@@ -90,7 +88,11 @@ select x.aktion, count(*) zeilen, count(distinct x.adrn) kunden
 -- Schritt 3: Vorschau je Feld (nur lesend) -> am 31.12. direkt vor dem Import wiederholen
 --   01-10: nur Kunden mit AKTION 'P'. DAVON_PUNKT_STATT_WERT = '.' würde einen echten Wert ersetzen,
 --          EXCEL_LEER = Excel leer, SHCWare gefüllt (z.B. vorhandene Kopie-Adresse).
---   20-28: Prüfungen, nur Spalte ANZAHL. Erwartet: 20 = 0, 23 = 1, 24 = 262, 25 = 47, 26 = 0, 27 = 0, 28 = 0.
+--   20-28: Prüfungen, nur Spalte ANZAHL.
+--   Ergebnis 2026-12-28: ART 4 neu (Kunden ohne Eintrag), MAIL 6 neu / 1743 geändert, CC 102 neu / 26 x Excel leer, GUTSCH 10 neu /
+--   4 geändert, AUSGABEDATEIEN 1743 neu / 2 geändert, STEUERNR 1604 geändert (davon 1225 x Punkt statt Wert!), USTID 304 (24 x Punkt),
+--   LEITWEGID 1748 (alle Punkt statt Wert!), S10 und S13 unverändert (T337INFP muss nicht angefasst werden). 20-22 = 0, 23 = 4,
+--   24 = 262, 25 = 47, 26 = 0, 27 = 3 (Eintrag, aber nicht in der Excel), 28 = 0 (kein Eintrag beim Musterkunden).
 -- -------------------------------------------------------------------------------------
 with v as (
   select x.adrn, x.aktion, a.adrn stamm, e.kdnr eintrag
@@ -144,3 +146,39 @@ union all select '28 Eintrag beim Musterkunden',    count(*), null, null, null, 
             join t070betr b on b.manr = e.manr and to_char(b.defk) = trim(e.kdnr)
            where e.manr = 46
  order by 1;
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3b: Welche alten Werte würden bei STEUERNR, USTID, LEITWEGID ersetzt? (nur lesend)
+--   MUSTER_ALT: Ziffer = 9, Buchstabe = A. BSP_ALT_BYTES zeigt unsichtbare Zeichen (09 Tab, a0 geschütztes Leerzeichen, d/a Umbruch).
+-- -------------------------------------------------------------------------------------
+with v as (
+            select 'STEUERNR'  feld, x.adrn, trim(x.refnr)     x, trim(a.refnr)     d
+              from tmp_kd_erechnung_20261231 x
+              join t056ad a on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+             where x.aktion = 'P'
+  union all select 'USTID'     feld, x.adrn, trim(x.idnr)      x, trim(a.idnr)      d
+              from tmp_kd_erechnung_20261231 x
+              join t056ad a on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+             where x.aktion = 'P'
+  union all select 'LEITWEGID' feld, x.adrn, trim(x.leitwegid) x, trim(a.leitwegid) d
+              from tmp_kd_erechnung_20261231 x
+              join t056ad a on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+             where x.aktion = 'P'
+), m as (
+  select v.feld, v.adrn, v.x, v.d
+        ,regexp_replace(regexp_replace(v.d, '[0-9]', '9'), '[A-Za-z]', 'A') muster_alt
+        ,case when v.x = '.' then 'Punkt'
+              when nvl(regexp_replace(upper(v.x), '[^A-Z0-9]', ''), '#')
+                 = nvl(regexp_replace(upper(v.d), '[^A-Z0-9]', ''), '#') then 'gleiche Nummer, andere Schreibweise'
+              else 'andere Nummer' end neu
+    from v
+   where v.x <> v.d
+)
+select m.feld, m.muster_alt, m.neu, count(*) anzahl
+      ,min(m.adrn) bsp_kunde
+      ,min(m.d) keep (dense_rank first order by m.adrn) bsp_alt
+      ,min(m.x) keep (dense_rank first order by m.adrn) bsp_neu
+      ,dump(min(m.d) keep (dense_rank first order by m.adrn), 16) bsp_alt_bytes
+  from m
+ group by m.feld, m.muster_alt, m.neu
+ order by m.feld, count(*) desc, m.muster_alt;
