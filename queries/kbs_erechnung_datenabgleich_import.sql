@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3b ausgeführt, 3c (Einzelfälle) vorbereitet. Import erst am 31.12.2026.
+-- Status  : IN ARBEIT 2026-12-28. Schritt 1 bis 3d ausgeführt, 3e (Trigger) vorbereitet. Import erst am 31.12.2026.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -213,7 +213,9 @@ select m.feld, m.muster_alt, m.neu, count(*) anzahl
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 3c: Einzelfälle für den Kunden, Vorlage für die neuen Einträge, Trigger (nur lesend)
---   Erwartet: Bereich 1 = 4, 2 = 3, 3 = 26, 4 = 4 Zeilen.
+--   Ergebnis 2026-12-28: neu 16488, 28763, 32517, 33982. Nicht in der Excel: 29538 (EGU), 33000 (Test Krancher), 7 (kein Kunde im
+--   Stamm, Altlast). 26 x CC meist Adresse des Kunden. Vorlage für neue XR: DRUCK 'N', DRUCKER/SAMMELMAIL/MVERSAND/ZENTRAL/SKONTO leer.
+--   Trigger T679ERK_PROT_TRIGGER (INSERT/UPDATE/DELETE) aktiv -> Code vor dem Import lesen (3e). 5 x XR mit MVERSAND 'J'.
 -- -------------------------------------------------------------------------------------
 select '1 neuer Eintrag' bereich, x.adrn kdnr, x.name, 1 anzahl
       ,'kommt neu als XR dazu' info
@@ -281,7 +283,7 @@ update tmp_kd_erechnung_20261231 x
 
 commit;   -- nur Hilfstabelle
 
--- 3d-4) Kontrolle. Erwartet: 1750 / 43 / 1224 / DE124090759 / DE288089049 / 337/5739/1564b
+-- 3d-4) Kontrolle (2026-12-28 wie erwartet, 34058 inzwischen ohne das b am Ende). Erwartet: 1750 / 43 / 1224 / DE124090759 / DE288089049 / 337/5739/1564b
 select count(*) zeilen
       ,sum(case when x.idnr  = '.' then 1 else 0 end)      ustid_punkt
       ,sum(case when x.refnr = '.' then 1 else 0 end)      steuernr_punkt
@@ -290,3 +292,21 @@ select count(*) zeilen
       ,max(case when x.adrn = '34058' then x.refnr end)    steuernr_34058
   from tmp_kd_erechnung_20261231 x
  where x.aktion = 'P';
+
+-- -------------------------------------------------------------------------------------
+-- Schritt 3e: Trigger-Code lesen, Kunden mit manuellem Versand (nur lesend)
+-- -------------------------------------------------------------------------------------
+select '1 Trigger-Code' bereich, s.line zeile, null kdnr
+      ,rtrim(s.text, chr(10) || chr(13) || ' ') info
+  from user_source s
+ where s.name = 'T679ERK_PROT_TRIGGER'
+   and s.type = 'TRIGGER'
+union all
+select '2 Manueller Versand', null, e.kdnr
+      ,a.name || ' / Excel: ' || nvl(x.aktion, 'nicht enthalten') || ' / Mail heute ' || e.mail
+  from t679erk e
+  left join t056ad a on a.manr = e.manr and a.sart = 'K' and a.adrn = e.kdnr
+  left join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
+ where e.manr = 46
+   and e.mversand = 'J'
+ order by 1, 2, 3;
