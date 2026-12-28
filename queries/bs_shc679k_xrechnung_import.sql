@@ -237,6 +237,8 @@ select k.manr, k.rechnungsmail, k.ust_id, count(*) kunden
  group by k.manr, k.rechnungsmail, k.ust_id
  order by k.manr, k.rechnungsmail, k.ust_id;
 
+--     Entschieden (Benutzer 2026-12-28): Diese Kunden pflegt der Kunde nach und nach selbst, nicht Teil dieses Imports.
+
 -- 4d2) Die Firmen (mit USt-ID) daraus als Liste für den Kunden (erwartet: 458 Zeilen, nach Umsatz sortiert)
 with u as (
   select s.manr, s.kdnr, max(s.reda) letzte_rechnung, sum(s.vkwert) umsatz
