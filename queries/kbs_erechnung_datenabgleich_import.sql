@@ -360,6 +360,8 @@ select '4 Protokoll ' || c.tabelle || ' ' || f.feldname, null, null
 --   Ergebnis 2026-12-31: leer sind genau die 21 USt-IDs aus 3d-3 und die 12 Steuernummern, von der KBS selbst (KRAN) ab dem 28.12. gepflegt.
 --   Neu im SHC679K und nicht in der Excel: 13496 und 31099 (Art XR, Mail geht direkt an den Kunden) -> Import fasst sie nicht an.
 -- 4c) Würde der Import Nummern überschreiben, die seit dem 28.12. gepflegt wurden? (nur lesend) Spalte ERGEBNIS = PRUEFEN ansehen
+--   Ergebnis 2026-12-31: 9 x PRUEFEN, alles USt-IDs im Feld Steuernummer (USt-ID steht in der Excel richtig in IDNR) -> '.' wie entschieden.
+--   3 x gleiche Nummer. Kein neuer Wert geht verloren. (Die Excel schreibt Steuernummern einheitlich als 999/999/9999 bzw. 999/999/99999.)
 with p as (
   select c.datum, c.sac, f.feldname, f.inhalt_alt, f.inhalt_neu
         ,'|' || c.keyinhalt || '|' as schluessel
