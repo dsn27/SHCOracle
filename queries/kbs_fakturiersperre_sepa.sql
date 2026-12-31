@@ -83,6 +83,51 @@ select '4 Code ' || s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ')
     or (s.name = 'SHC_KIB_ABFRAGEN' and s.type = 'PACKAGE BODY' and s.line between 900 and 1035)
  order by 1, 2;
 
+--    Ergebnis 2026-12-31: 307 Lieferungen = 307 Aufträge bei 54 Kunden, alle KZPORTO = 0, keine freigegeben:
+--    AL Lieferangebot 78, GA Rücksendung 35, GD 1, LC 1, LD 3, LE 74, LG 9, LK 3, LR 3, LT 3, LW 2, RR Reparatur 95.
+--    Nur Rückstand ohne offene Lieferung: 449 Aufträge ohne Sperre, 1 mit Sperre.
+--    SHC_KIB_ABFRAGEN.doClearing setzt/löscht die Sperre im Standard selbst mit UPDATE T082AULI SET KZPORTO = 1/0 (Trigger laufen mit).
+
+-- 6) Sicherung = gleichzeitig die Liste der gesperrten Belege (für das spätere Aufheben), alle Auftragsarten. Erwartet: 307 / 307 / 0
+create table t082auli_bak_20261231_fs as
+select l.*
+  from t082auli l
+ where l.manr = 46
+   and l.stat in ('1', '2', '3', '4')
+   and l.renr <> 99999999
+   and nvl(l.kzporto, 0) = 0
+   and exists (select 1 from t081auk b
+                where b.manr = l.manr and b.ainr = l.ainr
+                  and nvl(b.stat, ' ') <> '9'
+                  and b.kdnr in (select t.adrn from tmp_kd_faktsp_20261231 t));
+
+create table t081auk_bak_20261231_fs as
+select b.*
+  from t081auk b
+ where b.manr = 46
+   and b.ainr in (select s.ainr from t082auli_bak_20261231_fs s);
+
+select (select count(*) from t082auli_bak_20261231_fs) as lieferungen
+      ,(select count(*) from t081auk_bak_20261231_fs) as auftraege
+      ,(select count(*) from t081auk_bak_20261231_fs s where nvl(s.kzporto, 0) <> 0) as auftrag_schon_gesperrt
+  from dual;
+
+-- 7) Sperre in Lieferung und Auftragskopf (ohne AutoCommit), erwartet: je 307 Zeilen
+update t082auli l
+   set l.kzporto = 1
+ where l.manr = 46
+   and l.stat in ('1', '2', '3', '4')
+   and nvl(l.kzporto, 0) = 0
+   and (l.ainr, l.lauf) in (select s.ainr, s.lauf from t082auli_bak_20261231_fs s);
+
+update t081auk b
+   set b.kzporto = 1
+ where b.manr = 46
+   and nvl(b.kzporto, 0) = 0
+   and b.ainr in (select s.ainr from t081auk_bak_20261231_fs s);
+
+-- Offen: die 449 Aufträge, zu denen es nur Rückstände gibt (woher bekommt eine neue Teillieferung KZPORTO?)
+
 -- Später: Sperre im Stamm wieder aufheben (alle 114 hatten vorher 0)
 /*
 update t056ad a

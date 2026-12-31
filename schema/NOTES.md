@@ -279,6 +279,9 @@ je Mandant ein Schema.
   (`SHC_FAKT` 12324 „Ausstieg 11 - Fakturiersperre (Kzporto = 1) ist gesetzt“, `SHC_FAK1` 8742 `Not In (1)`). `T056AD.FAKTSP`
   liest sie nicht; gelesen wird es fachlich nur bei der Neuanlage (`SHC_AB001` 3144), sonst nur in Adresspflege-/Übernahme-Packages und
   Triggern. → Sperre im Kundenstamm wirkt nicht auf schon vorhandene Lieferungen. Nur Trefferzeilen gelesen, nicht mit Testlauf geprüft.
+  SHCWare setzt/löscht die Sperre an anderer Stelle selbst per `UPDATE T082AULI SET KZPORTO = 1/0` (`SHC_KIB_ABFRAGEN.doClearing`,
+  982–996, nur Lieferung, nicht Auftragskopf). Auftragsarten KBS: `AL` Lieferangebot, `GA` Rücksendung, `GD` Gutschrift Preisdifferenz,
+  `LE` Lieferschein, `LG` Garantie, `LR` LS Reparatur, `RR` Reparaturauftrag.
 - `LoadAuftragDefaults` läuft bei der **Neuanlage** (in `InitAuftrag`, Zeile 4702, auch beim Belegimport über
   `row670`) und beim **Kundenwechsel** im Auftrag (Zeile 31314) – nicht beim Laden/Speichern bestehender Aufträge.
   Der Rückgabewert des Exits `LOADAUFTRAGDEFAULTS` wird nicht ausgewertet (keine Meldung/kein Abbruch möglich).
