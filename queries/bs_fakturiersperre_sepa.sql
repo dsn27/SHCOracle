@@ -189,10 +189,4 @@ select '3 Auftragskoepfe'
 -- Aufheben (später): Kunden aus T056AD_BAK_20261231_FS, Belege aus T082AULI_BAK_/T081AUK_BAK_20261231_FS UND alle seither neu
 -- angelegten Aufträge/Lieferungen dieser Kunden. Skript dafür folgt, wenn der Termin feststeht.
 
--- 6) Grenzfall: Kunde mit Mandat, aber KZBK 0 (nur lesend) - soll er auch gesperrt werden?
-select a.manr, a.adrn, a.name, a.kzbk, a.faktsp, b.mandat, b.signaturdatum, b.sperrdatum
-  from t056ad a
-  join t313kblz b on b.betrieb = a.manr and b.konto = a.adrn and b.satzart = 'K'
- where a.manr in (30, 70) and a.sart = 'K'
-   and trim(b.mandat) is not null
-   and nvl(trim(a.kzbk), '0') not in ('7', '8');
+-- Grenzfall geklärt (Benutzer 2026-12-31): KZBK 0 = zahlt nicht per Lastschrift, auch wenn ein Mandat hinterlegt ist -> keine Sperre.
