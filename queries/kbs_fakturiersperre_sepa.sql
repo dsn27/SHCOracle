@@ -6,8 +6,8 @@
 -- Hinweis : FAKTSP wirkt nur auf NEUE Aufträge (Kopie nach T081AUK.KZPORTO / T082AULI.KZPORTO bei der Neuanlage).
 --           Offene Aufträge/Lieferungen bleiben frei. Beim Aufheben genauso: Stamm UND inzwischen angelegte Aufträge.
 --           Jede geänderte T056AD-Zeile wird für DATEV vorgemerkt.
--- Offen   : - Sollen die offenen Lieferungen auch gesperrt werden (T081AUK + T082AULI)? Welche Auftragsarten?
---           - Wer hebt die Sperre nach dem Update auf?
+--           Entscheidung 2026-12-31 (Benutzer): offene Aufträge/Lieferungen werden NICHT geändert, nur der Stamm.
+-- Offen   : - Wer hebt die Sperre nach dem Update auf?
 
 -- 1) Stand 2026-12-31: 114 Kunden (Excel SEPA46.xlsx, Spalte B), alle vorhanden, alle FAKTSP = 0.
 --    Offene Lieferungen (STAT 1-3, nicht storniert): 307, alle KZPORTO = 0; Status 4 (freigegeben) kommt nicht vor.
