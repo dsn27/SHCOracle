@@ -7,7 +7,7 @@
 --           Die Faktura prüft nur T082AULI.KZPORTO (Quelltext 2026-12-31, siehe NOTES.md), nicht FAKTSP.
 --           Offene Aufträge/Lieferungen bleiben frei. Beim Aufheben genauso: Stamm UND inzwischen angelegte Aufträge.
 --           Jede geänderte T056AD-Zeile wird für DATEV vorgemerkt.
---           Entscheidung 2026-12-31 (Benutzer): offene Aufträge/Lieferungen werden NICHT geändert, nur der Stamm.
+--           Entscheidung 2026-12-31 (Benutzer): offene Aufträge sollen AUCH gesperrt werden (zuerst nur der Stamm) -> ab Schritt 5.
 -- Offen   : - Wer hebt die Sperre nach dem Update auf?
 
 -- 1) Stand 2026-12-31: 114 Kunden (Excel SEPA46.xlsx, Spalte B), alle vorhanden, alle FAKTSP = 0.
@@ -35,6 +35,53 @@ select count(*) as kunden, sum(case when a.faktsp = 1 then 1 else 0 end) as gesp
   from t056ad a
  where a.manr = 46 and a.sart = 'K'
    and a.adrn in (select t.adrn from tmp_kd_faktsp_20261231 t);
+
+-- 5) Offene Lieferungen/Aufträge: Umfang je Auftragsart, heutige Sperren, Aufträge nur mit Rückstand, Code der betroffenen
+--    Stellen (nur lesend). Danach folgen Sicherung und Änderung.
+with offen as (
+  select l.manr, l.ainr, l.lauf, l.stat, l.kzporto kz_lief, b.kzporto kz_kopf, b.aart, b.kdnr
+    from t081auk b
+    join t082auli l on l.manr = b.manr and l.ainr = b.ainr
+   where b.manr = 46
+     and b.kdnr in (select t.adrn from tmp_kd_faktsp_20261231 t)
+     and l.stat in ('1', '2', '3', '4')
+     and l.renr <> 99999999
+     and nvl(b.stat, ' ') <> '9'
+), nur_rueckstand as (
+  select distinct b.ainr, b.kzporto kz_kopf
+    from t081auk b
+    join t088rue r on r.manr = b.manr and r.ainr = b.ainr
+   where b.manr = 46
+     and b.kdnr in (select t.adrn from tmp_kd_faktsp_20261231 t)
+     and nvl(b.stat, ' ') <> '9'
+     and not exists (select 1 from offen o where o.ainr = b.ainr)
+)
+select '1 Auftragsart ' || o.aart as bereich
+      ,count(*) as anzahl
+      ,max(a.text06) || ' / Auftraege ' || count(distinct o.ainr)
+       || ' / gedruckt ' || sum(case when o.stat = '3' then 1 else 0 end)
+       || ' / freigegeben ' || sum(case when o.stat = '4' then 1 else 0 end) as info
+  from offen o
+  left join t012aart a on a.manr = o.manr and a.aart06 = o.aart
+ group by o.aart
+union all
+select '2 Sperre heute: Lieferung ' || nvl(to_char(o.kz_lief), 'leer') || ', Auftrag ' || nvl(to_char(o.kz_kopf), 'leer')
+      ,count(*)
+      ,'Auftraege ' || count(distinct o.ainr) || ' / Kunden ' || count(distinct o.kdnr)
+  from offen o
+ group by o.kz_lief, o.kz_kopf
+union all
+select '3 Nur Rueckstand, Sperre Auftrag ' || nvl(to_char(n.kz_kopf), 'leer')
+      ,count(*)
+      ,'Auftraege ohne offene Lieferung, aber mit Rueckstand'
+  from nur_rueckstand n
+ group by n.kz_kopf
+union all
+select '4 Code ' || s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ')
+  from user_source s
+ where (s.name = 'T082AULI_TRG_AFTER_IUD' and s.type = 'TRIGGER')
+    or (s.name = 'SHC_KIB_ABFRAGEN' and s.type = 'PACKAGE BODY' and s.line between 900 and 1035)
+ order by 1, 2;
 
 -- Später: Sperre im Stamm wieder aufheben (alle 114 hatten vorher 0)
 /*
