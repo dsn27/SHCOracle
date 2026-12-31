@@ -52,7 +52,7 @@ select a.manr, a.adrn
  where a.manr in (30, 70) and a.sart = 'K'
    and trim(a.kzbk) in ('7', '8');
 
---    Vorschau: alle Kunden der Hilfstabelle plus die Grenzfälle (KZBK 2 oder Mandat ohne KZBK 7/8). Erwartet: 61 Zeilen
+--    Vorschau (optional, Benutzer 2026-12-31: Sperre sofort setzen): alle Kunden der Hilfstabelle plus die Grenzfälle (KZBK 2 oder Mandat ohne KZBK 7/8). Erwartet: 61 Zeilen
 with kd as (
   select a.manr, a.adrn, a.name, trim(a.kzbk) kzbk, a.fr3
         ,case when exists (select 1 from tmp_kd_faktsp_20261231 t
@@ -94,3 +94,94 @@ select k.sperren, k.manr betrieb, k.adrn kunde, k.name, k.kzbk bankeinzug, k.man
   left join lief_kd l on l.manr = k.manr and l.kdnr = k.adrn
   left join rueck r on r.manr = k.manr and r.kdnr = k.adrn
  order by k.sperren, k.manr, offene_lieferungen desc, k.adrn;
+
+-- 3) Sicherungen = gleichzeitig die Listen für das spätere Aufheben. Alle CREATE TABLE VOR den UPDATEs (DDL bestätigt implizit).
+--    Erwartet: Stamm 56, Lieferungen 34 (Stand Schritt 1, neue Aufträge möglich), Aufträge = mit offener Lieferung oder Rückstand
+create table t056ad_bak_20261231_fs as
+select a.*
+  from t056ad a
+ where a.sart = 'K'
+   and nvl(a.faktsp, 0) = 0
+   and (a.manr, a.adrn) in (select t.manr, t.adrn from tmp_kd_faktsp_20261231 t);
+
+create table t082auli_bak_20261231_fs as
+select l.*
+  from t082auli l
+ where l.stat in ('1', '2', '3', '4')
+   and l.renr <> 99999999
+   and nvl(l.kzporto, 0) = 0
+   and exists (select 1 from t081auk b
+                 join tmp_kd_faktsp_20261231 t on t.manr = b.manr and t.adrn = b.kdnr
+                where b.manr = l.manr and b.ainr = l.ainr and nvl(b.stat, ' ') <> '9');
+
+create table t081auk_bak_20261231_fs as
+select b.*
+  from t081auk b
+ where nvl(b.kzporto, 0) = 0
+   and nvl(b.stat, ' ') <> '9'
+   and (b.manr, b.kdnr) in (select t.manr, t.adrn from tmp_kd_faktsp_20261231 t)
+   and (   exists (select 1 from t082auli l
+                    where l.manr = b.manr and l.ainr = b.ainr
+                      and l.stat in ('1', '2', '3', '4') and l.renr <> 99999999)
+        or exists (select 1 from t088rue r where r.manr = b.manr and r.ainr = b.ainr));
+
+-- 4) Sperre setzen (ohne AutoCommit, dieselbe Sitzung bis zum commit). Zeilen jeweils = Sicherung
+update t056ad a
+   set a.faktsp = 1
+ where a.sart = 'K'
+   and nvl(a.faktsp, 0) = 0
+   and (a.manr, a.adrn) in (select s.manr, s.adrn from t056ad_bak_20261231_fs s);
+
+update t082auli l
+   set l.kzporto = 1
+ where l.stat in ('1', '2', '3', '4')
+   and nvl(l.kzporto, 0) = 0
+   and (l.manr, l.ainr, l.lauf) in (select s.manr, s.ainr, s.lauf from t082auli_bak_20261231_fs s);
+
+update t081auk b
+   set b.kzporto = 1
+ where nvl(b.kzporto, 0) = 0
+   and (b.manr, b.ainr) in (select s.manr, s.ainr from t081auk_bak_20261231_fs s);
+
+-- 5) Kontrolle. Erwartet: SICHERUNG = GESPERRT in allen drei Zeilen, NOCH_OFFEN = 0 -> commit; sonst rollback;
+select '1 Kundenstamm' bereich
+      ,(select count(*) from t056ad_bak_20261231_fs) sicherung
+      ,(select count(*) from t056ad a
+          join t056ad_bak_20261231_fs s on s.manr = a.manr and s.sart = a.sart and s.adrn = a.adrn
+         where a.faktsp = 1) gesperrt
+      ,(select count(*) from t056ad a
+         where a.manr in (30, 70) and a.sart = 'K' and trim(a.kzbk) in ('7', '8') and nvl(a.faktsp, 0) = 0) noch_offen
+  from dual
+union all
+select '2 Offene Lieferungen'
+      ,(select count(*) from t082auli_bak_20261231_fs)
+      ,(select count(*) from t082auli l
+          join t082auli_bak_20261231_fs s on s.manr = l.manr and s.ainr = l.ainr and s.lauf = l.lauf
+         where l.kzporto = 1)
+      ,(select count(*) from t081auk b
+          join t082auli l on l.manr = b.manr and l.ainr = b.ainr
+          join tmp_kd_faktsp_20261231 t on t.manr = b.manr and t.adrn = b.kdnr
+         where l.stat in ('1', '2', '3', '4') and l.renr <> 99999999
+           and nvl(b.stat, ' ') <> '9' and nvl(l.kzporto, 0) = 0)
+  from dual
+union all
+select '3 Auftragskoepfe'
+      ,(select count(*) from t081auk_bak_20261231_fs)
+      ,(select count(*) from t081auk b
+          join t081auk_bak_20261231_fs s on s.manr = b.manr and s.ainr = b.ainr
+         where b.kzporto = 1)
+      ,(select count(*) from t081auk b
+          join tmp_kd_faktsp_20261231 t on t.manr = b.manr and t.adrn = b.kdnr
+         where nvl(b.stat, ' ') <> '9' and nvl(b.kzporto, 0) = 0
+           and (   exists (select 1 from t082auli l
+                            where l.manr = b.manr and l.ainr = b.ainr
+                              and l.stat in ('1', '2', '3', '4') and l.renr <> 99999999)
+                or exists (select 1 from t088rue r where r.manr = b.manr and r.ainr = b.ainr)))
+  from dual
+ order by 1;
+
+-- commit;
+-- rollback;
+
+-- Aufheben (später): Kunden aus T056AD_BAK_20261231_FS, Belege aus T082AULI_BAK_/T081AUK_BAK_20261231_FS UND alle seither neu
+-- angelegten Aufträge/Lieferungen dieser Kunden. Skript dafür folgt, wenn der Termin feststeht.
