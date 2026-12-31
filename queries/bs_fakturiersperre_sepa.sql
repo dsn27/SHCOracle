@@ -236,3 +236,7 @@ select '2 Lastschriftlaeufe', z.betrieb
  where z.betrieb in (30, 70) and z.zahlung = 0
  group by z.betrieb, case when z.sepakz = 1 then 'SEPA' else 'altes Verfahren' end
  order by 1, 2, 3;
+
+--    Ergebnis 2026-12-31: alte Verfahren werden nicht mehr verwendet. KZBK 1: 261 Kunden, letzte Rechnung 12.04.2024, keine 2025/2026;
+--    KZBK 2: 4 Kunden, letzte Rechnung 15.05.2013. SEPA aktiv: 30: 35 Kunden / 388 Rechnungen 2026, 70: 1 Kunde / 8 Rechnungen.
+--    T770ZAVW ohne Lastschriftläufe, BKEZ = 'J' kommt 2026 nicht vor -> Lastschriften laufen offenbar außerhalb von SHCWare. Sperre bleibt bei KZBK 7/8.
