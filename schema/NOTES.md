@@ -138,11 +138,35 @@ je Mandant ein Schema.
     Kürzel fehlt oder `ISOCODE` ungültig → **kein Land in der Rechnung**. Land leer → Betriebsstamm `T070BETR.FR11`.
   - USt-ID des Käufers (`T653ZRAK.USTIDNR56`) wird ausgegeben, sobald sie nicht leer ist → `.` als Platzhalter landet in der Datei.
   - Leitweg-ID: `T056AD.LEITWEGID` → BuyerReference.
+- **E-Rechnungsversand je Kunde `T679ERK`** (Programm SHC679K; `BS`, Werte gesehen 2026-12-28, `queries/bs_shc679k_xrechnung_import.sql`):
+  - PK `MANR, KDNR, ART`: ein Wechsel von `M` (eMail) auf `XR` (XRechnung) ist ein **neuer Satz**, der alte `M`-Satz bleibt stehen.
+  - Kennzeichen `J`/`N`; `AUSGABEDATEIEN` bei `XR` `XML`/`ALL`, bei `M` in der Regel leer (= alles); `XML_VERSION` = Spalte `VERSION`
+    aus `VSHC679K_XML_VERSION` (z.B. `SHC_XR_3.0`), bei `M` leer. Leere Felder sind NULL, nicht `' '`.
+  - Grundeinstellungen je Betrieb in `T679ERS` (Oracle-FK über `MANR`), bei `BS` für 30 und 70 vorhanden. Keine Trigger auf `T679ERK`.
+  - Betrieb 30: `M` immer an die Kundenadresse, `XR` immer an die eigene Adresse `rechnungsversand@…` plus Ausdruck auf `BS1`.
+    Gewollt: die XRechnungen werden dort nachbearbeitet, bevor sie zum Kunden gehen (Benutzer 2026-12-28).
+  - Quelltext gelesen 2026-12-28 (`SHC_RAMAIL`, `SHC_FAKT`):
+    - `Add_Rechnungsnummer` (Z. 1245) legt **je `T679ERK`-Eintrag** eine Versandposition in `T679ERP` an; mehrere Arten je Kunde sind
+      vorgesehen, `M` und `XR` nebeneinander heißt also beides wird versendet.
+    - Einträge des Musterkunden (`T070BETR.DEFK`, `BS`: 100000) gelten für alle Kunden ohne eigenen Eintrag derselben Art.
+    - Vorrang vor `T679ERK.MAIL` hat die Rechnungsmail am Auftrag (`T381ZUSA.RECHNUNGSMAIL`), dann `R-MAIL` (`T042WKOM`, `SART = 'AN'`)
+      der Lieferanschrift (`T071LBAN.ANSNR`).
+    - Beim Versand nimmt Z. 4021 die Adresse aus dem **aktuellen** `T679ERK`-Eintrag, nicht aus der Position → Einträge erst löschen, wenn
+      keine offenen Positionen (`STATUS` unter 4) dieser Art mehr da sind.
+    - `Update_Mail_Adresse` (Aufruf aus SHC679) filtert nicht nach `ART` → bei Kunden mit mehreren Arten falsche Adresse möglich.
+    - `SHC_FAKT.isLaufWechsel`: Kunden mit `XR` (oder `ZF` außer EXTENDED) bekommen nur eine Lieferung je Rechnung.
+    - `T679ERP` = Versandpositionen je Rechnung, `STATUS`: 0 neu, 1 gedruckt, 2 übertragen, 3 abgeholt, 4 versendet, 9 gelöscht.
+  - Nachtlauf (`BS`, geprüft 2026-12-31): Stapeljobs stehen in `T380JSEL` (`PROG`, `JOBNR`, `MAND`, `VERARB` = letzte Ausführung), nicht als
+    Oracle-Job. Betrieb 30 ab 23:00 Uhr mit Faktura (`AB010`) **und** Versand (`SEL679`, je ein Job für `M` und `XR`); Betrieb 70 ab 20:45 Uhr
+    nur Faktura, der E-Rechnungsversand läuft dort von Hand über SHC679.
 - **Trigger auf den Stammdatentabellen** (`BS`, Code gelesen 2026-12-22):
   - Jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung), die Adresse wird für DATEV
     vorgemerkt → nur wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben, Buchhaltung vorher informieren.
   - Änderungen an `T056AD` protokolliert SHCWare in `T310CP1`/`T310CP3` (nicht `LEITWEGID`).
   - `T056AD_PLZ_ORT_LISTE` schreibt PLZ/Ort in `T065SCH` (`SART = 'ORT'`), läuft nur bei Änderung von `PLZ`/`ORT`/`PLZPSF`/`PSFORT`.
+  - `T051ART` (Code gelesen 2026-12-31): Änderungen werden in `T310CP1`/`T310CP3` protokolliert, an die LVS-Schnittstelle
+    (`UH_T051ART_LVS_001`) übergeben und bei aktiver Kasse zur Replikation vorgemerkt. Matchcode nur bei `ARB1`/`ARBE`/`ARNR`/`FRA21`;
+    neue `KRNR` bucht die Statistik `T158ARST` um; `KAGR`/`SCAL`/`FONR`/`KRNR`/`PRGR` ziehen `T051KALK` nach.
   - `WECO` darf nicht geändert werden, wenn Buchungssätze (`T742BUPO`) existieren → ORA-20001.
   - `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`; Telefonumwandlung nur bei `TELKZ` `T`/`F`.
     `T065SCH`: `RECNUM` ebenfalls per Trigger (`_ORAFLEX`).
