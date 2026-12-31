@@ -431,6 +431,32 @@ select 'DBMS_JOB', to_char(d.job), case d.broken when 'Y' then 'FALSE' else 'TRU
  where upper(d.what) like '%RAMAIL%' or upper(d.what) like '%FAKT%' or upper(d.what) like '%679%'
     or to_char(d.last_date, 'HH24') in ('22', '23') or to_char(d.next_date, 'HH24') in ('22', '23')
  order by 1, 2;
+--   Ergebnis 2026-12-31: leer -> kein passender Oracle-Job im Schema BS, der Nachtlauf in Betrieb 30 wird anders gestartet.
+
+-- 4l) Gab es in Betrieb 70 je einen Nachtversand, und gibt es dazu Stapeljobs in SHCWare (T380JSEL)?
+select '1 Versand' bereich, p.manr betrieb
+      ,'Art ' || p.art || case when to_char(p.vdatum, 'HH24') = '23' then ', 23 Uhr' else ', tagsueber' end info
+      ,count(*) anzahl, min(p.vdatum) von, max(p.vdatum) bis
+  from t679erp p
+ where p.manr in (30, 70) and p.status = '4'
+ group by p.manr, 'Art ' || p.art || case when to_char(p.vdatum, 'HH24') = '23' then ', 23 Uhr' else ', tagsueber' end
+union all
+select '2 Fakturierung um 23 Uhr', p.manr, 'Art ' || p.art, count(*), min(p.fdatum), max(p.fdatum)
+  from t679erp p
+ where p.manr in (30, 70) and to_char(p.fdatum, 'HH24') = '23'
+ group by p.manr, 'Art ' || p.art
+union all
+select '3 Stapeljob', j.mand
+      ,j.prog || ' / Job ' || j.jobnr || ' / ' || j.text || ' / Status ' || j.status || ' / Erfasser ' || j.sac || ' / zuletzt durch ' || j.versac
+      ,1, j.erfdat, j.verarb
+  from t380jsel j
+ where j.verarb >= date '2026-12-21'
+   and (to_char(j.verarb, 'HH24') in ('22', '23')
+        or upper(j.prog || ' ' || j.text) like '%679%'
+        or upper(j.prog || ' ' || j.text) like '%RAMAIL%'
+        or upper(j.prog || ' ' || j.text) like '%FAKT%'
+        or upper(j.prog || ' ' || j.text) like '%RECHNUNG%')
+ order by 1, 2, 3;
 
 
 -- #####################################################################################
