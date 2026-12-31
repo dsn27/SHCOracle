@@ -3,7 +3,8 @@
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). Beide nutzen denselben Artikelstamm unter MANR = 30
 --           (T070BETR.BETART) -> eine Änderung wirkt für beide Betriebe.
 -- Felder  : T051ART.TXMEVK (Mengeneinheit Verkauf), T051ART.TXMEEK (Mengeneinheit Einkauf), je VARCHAR2(4)
--- Status  : ENTWURF, Schritte 1 und 2 ausgeführt 2026-12-31. Änderung am 31.12.2026.
+-- Status  : AUSGEFÜHRT und bestätigt (commit) am 2026-12-31: 1.714 Artikel auf STK (VK und EK), Kontrolle 1714 / 1714 / 0.
+--           Sicherung T051ART_BAK_20261231 nach einigen Wochen löschen.
 --
 -- ACHTUNG : Schritt 4 schreibt Produktivdaten -> Vorschau, Sicherung, AutoCommit AUS.
 -- =====================================================================================
