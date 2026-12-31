@@ -134,6 +134,9 @@ je Mandant ein Schema.
     - `Update_Mail_Adresse` (Aufruf aus SHC679) filtert nicht nach `ART` → bei Kunden mit mehreren Arten falsche Adresse möglich.
     - `SHC_FAKT.isLaufWechsel`: Kunden mit `XR` (oder `ZF` außer EXTENDED) bekommen nur eine Lieferung je Rechnung.
     - `T679ERP` = Versandpositionen je Rechnung, `STATUS`: 0 neu, 1 gedruckt, 2 übertragen, 3 abgeholt, 4 versendet, 9 gelöscht.
+  - Nachtlauf (`BS`, geprüft 2026-12-31): Stapeljobs stehen in `T380JSEL` (`PROG`, `JOBNR`, `MAND`, `VERARB` = letzte Ausführung), nicht als
+    Oracle-Job. Betrieb 30 ab 23:00 Uhr mit Faktura (`AB010`) **und** Versand (`SEL679`, je ein Job für `M` und `XR`); Betrieb 70 ab 20:45 Uhr
+    nur Faktura, der E-Rechnungsversand läuft dort von Hand über SHC679.
 - **Trigger auf den Stammdatentabellen** (`BS`, Code gelesen 2026-12-22):
   - Jedes `UPDATE` auf `T056AD` ruft `shc_Datev.Merke_Adressnummer` auf (auch ohne echte Änderung), die Adresse wird für DATEV
     vorgemerkt → nur wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben, Buchhaltung vorher informieren.

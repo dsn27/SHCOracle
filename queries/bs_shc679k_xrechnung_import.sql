@@ -457,7 +457,10 @@ select '3 Stapeljob', j.mand
         or upper(j.prog || ' ' || j.text) like '%FAKT%'
         or upper(j.prog || ' ' || j.text) like '%RECHNUNG%')
  order by 1, 2, 3;
-
+--   Ergebnis 2026-12-31: Betrieb 70 hat noch nie nachts versendet (60 x XR, alle tagsüber). Stapeljobs in T380JSEL:
+--     30 (ab 23:00): AB010 Job 6 Sofortfaktura / 7 Wochenfaktura, SEL679 Job 1 „Mailversand Mail“ und Job 2 „Mailversand Xrechnung“.
+--     70 (ab 20:45): AB010 Job 9 Sofortfaktura / 10 Wochenfaktura, aber KEIN SEL679 -> XRechnungen dort im SHC679 von Hand versenden
+--     oder einen SEL679-Job wie 30/Job 2 anlegen und in den Nachtlauf aufnehmen (Aufgabe des Kunden).
 
 -- #####################################################################################
 -- TEIL B: Import am 31.12.2026 (entschieden Benutzer 31.12.: VOR dem Nachtlauf um 23 Uhr)
