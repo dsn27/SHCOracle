@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : EINGESPIELT und committet 2026-12-31 (309 gelöscht, 1.750 gepflegt/neu, 1.750 Kundenstämme). Offen: Schritt 8 (Kontrolle, Testrechnung).
+-- Status  : EINGESPIELT und committet 2026-12-31 (309 gelöscht, 1.750 gepflegt/neu, 1.750 Kundenstämme). In neuer Sitzung geprüft. Offen: Sichtprüfung, Testrechnung.
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -510,6 +510,7 @@ select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adr
 -- -------------------------------------------------------------------------------------
 
 -- Erwartet: 1755 (2060 - 309 + 4) / 0 / 4 (13496, 31099, 33000, 7) / 5
+-- Ergebnis 2026-12-31: 1755 / 0 / 4 / 5
 select (select count(*) from t679erk e where e.manr = 46) as eintraege
       ,(select count(*) from t679erk e where e.manr = 46 and e.art <> 'XR') as andere_art
       ,(select count(*) from t679erk e where e.manr = 46
