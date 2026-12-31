@@ -1,7 +1,7 @@
 -- Zweck   : Fakturiersperre für alle Kunden mit SEPA-Lastschrift setzen: Kundenstamm (T056AD.FAKTSP = 1) UND offene Aufträge
 --           (T081AUK.KZPORTO / T082AULI.KZPORTO = 1). Vorlage und Wirkung: kbs_fakturiersperre_sepa.sql, NOTES.md „Fakturiersperre“.
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). Eigene Kunden je Betrieb -> immer MANR UND ADRN/KDNR.
--- Status  : ENTWURF 2026-12-31, noch nichts geändert.
+-- Status  : Sperre gesetzt und bestätigt (commit) am 2026-12-31, Kontrolle in Ordnung. Offen: Aufheben (Termin offen).
 -- Hinweis : Jede geänderte T056AD-Zeile wird für DATEV vorgemerkt. Bestehende Werte (FAKTSP <> 0) nicht überschreiben und sichern,
 --           damit das spätere Aufheben sie nicht anfasst.
 
@@ -180,8 +180,19 @@ select '3 Auftragskoepfe'
   from dual
  order by 1;
 
+--    Ergebnis 2026-12-31: laut Benutzer in Ordnung (SICHERUNG = GESPERRT, NOCH_OFFEN = 0), committet.
+
 -- commit;
 -- rollback;
 
+-- Neue SEPA-Kunden bekommen die Sperre nicht automatisch. TMP_KD_FAKTSP_20261231 und die drei *_FS-Tabellen bis zum Aufheben behalten.
 -- Aufheben (später): Kunden aus T056AD_BAK_20261231_FS, Belege aus T082AULI_BAK_/T081AUK_BAK_20261231_FS UND alle seither neu
 -- angelegten Aufträge/Lieferungen dieser Kunden. Skript dafür folgt, wenn der Termin feststeht.
+
+-- 6) Grenzfall: Kunde mit Mandat, aber KZBK 0 (nur lesend) - soll er auch gesperrt werden?
+select a.manr, a.adrn, a.name, a.kzbk, a.faktsp, b.mandat, b.signaturdatum, b.sperrdatum
+  from t056ad a
+  join t313kblz b on b.betrieb = a.manr and b.konto = a.adrn and b.satzart = 'K'
+ where a.manr in (30, 70) and a.sart = 'K'
+   and trim(b.mandat) is not null
+   and nvl(trim(a.kzbk), '0') not in ('7', '8');
