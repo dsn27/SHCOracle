@@ -2,8 +2,8 @@
 --           (Kundenwunsch vom 30.12.2026: SEPA-Mandate werden in der eRechnung bis zum nächsten Update nicht sauber
 --           verarbeitet). Muss vor Montag, 04.01.2027 im Kundenstamm stehen.
 -- Mandant : KBS (Schema SHC, MANR = 46)
--- Status  : Kundenstamm (114 Kunden) und offene Aufträge (307 Lieferungen, 307 Köpfe) gesperrt und committet 2026-12-31.
---           Offen: Aufträge nur mit Rückstand (Schritt 8), Aufheben nach dem SHC-Update.
+-- Status  : Kundenstamm (114 Kunden) und offene Aufträge (307 Lieferungen, 307 Köpfe) gesperrt, dazu 449 Köpfe von
+--           Aufträgen nur mit Rückstand. Alles committet 2026-12-31. Offen: Aufheben nach dem SHC-Update.
 -- Hinweis : FAKTSP wirkt nur auf NEUE Aufträge (Kopie nach T081AUK.KZPORTO / T082AULI.KZPORTO bei der Neuanlage).
 --           Die Faktura prüft nur T082AULI.KZPORTO (Quelltext 2026-12-31, siehe NOTES.md), nicht FAKTSP.
 --           Offene Aufträge/Lieferungen bleiben frei. Beim Aufheben genauso: Stamm UND inzwischen angelegte Aufträge.
@@ -184,6 +184,7 @@ select '3 Code ' || s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ')
 --    (SHC_LE_DRUCK 15573) aus der bisherigen Lieferung -> hier reicht die Sperre im Kopf.
 
 -- 9) Auftragskopf der Rückstandsaufträge sperren (Sicherung = Liste zum Aufheben). Erwartet: 449 Zeilen, Kontrolle 449 / 449 / 0
+--    Ergebnis 2026-12-31: 449 / 449 / 0, committet.
 create table t081auk_bak_20261231_rs as
 select b.*
   from t081auk b
