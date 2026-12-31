@@ -2,10 +2,11 @@
 -- Zweck   : Liste „SHC679K_neu“ (Kundendefinitionen E-Rechnungsversand, Programm SHC679K) in T679ERK importieren
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). 35 Kundennummern der Liste kommen in beiden Betrieben vor
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
--- Status  : ENTWURF 2026-12-28, Teil A abgeschlossen (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
--- Hinweis : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
---           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-31): 120 Kunden ganz auf XR umstellen, M löschen (7b).
---           SHCWare versendet dann beides (4f): Mail an den Kunden wie bisher, XRechnung zusätzlich an die eigene Adresse.
+-- Status  : AUSGEFÜHRT und bestätigt (commit) am 2026-12-31 vor dem Nachtlauf: 5.215 Zeilen importiert (5.198 neu, 17 geändert),
+--           120 alte M-Einträge gelöscht, Kontrolle Schritt 8 in Ordnung.
+-- Hinweis : 120 Kunden in Betrieb 30 hatten Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
+--           Schlüssel -> der Import legt XR neben M an, SHCWare würde beides versenden (4f). Entschieden (Benutzer 2026-12-31):
+--           ganz auf XR umstellen, M gelöscht (7b). Diese Kunden bekommen ihre Rechnung nur noch über die Nachbearbeitung.
 --
 -- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 5.302 Zeilen, keine doppelten Schlüssel: 30/XR 2.852, 30/M 2, 70/XR 2.448.
