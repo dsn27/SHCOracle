@@ -394,7 +394,7 @@ select p.manr, p.renr, p.kdnr, t.name, p.status, p.fdatum fakturiert, p.ddatum g
  order by p.manr, p.fdatum;
 --   Ergebnis 2026-12-31: weiter 29, alle Status 1, ohne XML, nirgends anders versendet. 16 x Nur manueller Versand = J (14 x 30/363353,
 --   70/302128, 70/303324); 1 x 30/28796 (25.09.); 2 x 70/303142 (11.11.); 1 x 70/302175 mit Fehler 3002 (Rechnungskopf nicht ermittelt);
---   9 x Betrieb 70 vom 22.12. (303618, 303324) ohne Fehlertext. In Betrieb 70 wurde seit dem 21.12. keine XRechnung versendet (4h)!
+--   9 x Betrieb 70 vom 22.12. (303618, 303324) ohne Fehlertext. Ursache siehe 4j.
 
 -- 4j) Alle XRechnungen seit 01.12.: Was unterscheidet versendete von hängenden?
 select p.manr, p.renr, p.kdnr, p.status, p.fdatum fakturiert, p.vdatum versendet, p.mversand nur_manuell
@@ -407,6 +407,29 @@ select p.manr, p.renr, p.kdnr, p.status, p.fdatum fakturiert, p.vdatum versendet
   left join t056ad t on t.manr = p.manr and t.sart = 'K' and t.adrn = p.kdnr
  where p.manr in (30, 70) and p.art = 'XR' and p.fdatum >= date '2026-12-01'
  order by p.manr, p.fdatum;
+--   Ergebnis 2026-12-31 (112 Zeilen): Betrieb 30: 74 versendet, davon 29 nachts um 23 Uhr, 6 gelöscht (Auftrag gesperrt), 0 hängen.
+--   Betrieb 70: 21 versendet, ALLE tagsüber, keine einzige um 23 Uhr; 10 hängen (302175 mit Fehler 3002, 9 vom 22.12.).
+--   303618 ging am 28.12. zweimal wieder raus -> Versand in 70 funktioniert, Einstellungen wie bei den versendeten. Die 9 wurden offenbar
+--   nur nicht angestoßen; in Betrieb 30 holt der Nachtlauf solche Positionen um 23 Uhr nach, in Betrieb 70 anscheinend nicht -> 4k.
+
+-- 4k) Welche Jobs versenden bzw. fakturieren nachts, und für welche Betriebe?
+select 'Scheduler' art, j.job_name name, j.enabled aktiv, j.state status, j.repeat_interval wiederholung
+      ,to_char(j.last_start_date at time zone 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') zuletzt
+      ,to_char(j.next_run_date   at time zone 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') naechster
+      ,substr(nvl(j.job_action, 'Programm ' || j.program_name), 1, 500) aufruf
+  from user_scheduler_jobs j
+ where upper(j.job_name || ' ' || j.job_action || ' ' || j.program_name) like '%RAMAIL%'
+    or upper(j.job_name || ' ' || j.job_action || ' ' || j.program_name) like '%FAKT%'
+    or upper(j.job_name || ' ' || j.job_action || ' ' || j.program_name) like '%679%'
+    or to_char(j.last_start_date at time zone 'Europe/Berlin', 'HH24') in ('22', '23')
+    or to_char(j.next_run_date   at time zone 'Europe/Berlin', 'HH24') in ('22', '23')
+union all
+select 'DBMS_JOB', to_char(d.job), case d.broken when 'Y' then 'FALSE' else 'TRUE' end, 'Fehler: ' || d.failures, d.interval
+      ,to_char(d.last_date, 'DD.MM.YYYY HH24:MI'), to_char(d.next_date, 'DD.MM.YYYY HH24:MI'), substr(d.what, 1, 500)
+  from user_jobs d
+ where upper(d.what) like '%RAMAIL%' or upper(d.what) like '%FAKT%' or upper(d.what) like '%679%'
+    or to_char(d.last_date, 'HH24') in ('22', '23') or to_char(d.next_date, 'HH24') in ('22', '23')
+ order by 1, 2;
 
 
 -- #####################################################################################
