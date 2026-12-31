@@ -39,3 +39,58 @@ select k.manr betrieb, k.kzbk bankeinzug, k.mandat mandat_vorhanden
   left join offen o on o.manr = k.manr and o.kdnr = k.adrn
  group by k.manr, k.kzbk, k.mandat
  order by k.manr, k.kzbk, k.mandat;
+
+--    Ergebnis 2026-12-31: KZBK 7/8 = 56 Kunden: Betrieb 30: 53 (52 x 7, 1 x 8; 32 mit Mandat, 2 inaktiv), Betrieb 70: 3 (1 mit Mandat).
+--    Niemand hat bisher eine Sperre. Offene Lieferungen: 30: 6 Kunden / 34, keine freigegeben; 70: keine.
+--    Grenzfälle, nicht dabei: 30: 1 Kunde mit Mandat, aber KZBK 0 (2 offene Lieferungen); 4 x KZBK 2 ohne Mandat (1 inaktiv);
+--    261 x KZBK 1 (Abbuchungsauftrag, altes Verfahren) ohne Mandat und ohne offene Lieferungen.
+
+-- 2) Hilfstabelle mit den SEPA-Kunden (KZBK 7/8), ändert keine Echtdaten. Erwartet: 56 Zeilen
+create table tmp_kd_faktsp_20261231 as
+select a.manr, a.adrn
+  from t056ad a
+ where a.manr in (30, 70) and a.sart = 'K'
+   and trim(a.kzbk) in ('7', '8');
+
+--    Vorschau: alle Kunden der Hilfstabelle plus die Grenzfälle (KZBK 2 oder Mandat ohne KZBK 7/8). Erwartet: 61 Zeilen
+with kd as (
+  select a.manr, a.adrn, a.name, trim(a.kzbk) kzbk, a.fr3
+        ,case when exists (select 1 from tmp_kd_faktsp_20261231 t
+                            where t.manr = a.manr and t.adrn = a.adrn) then 'ja' else 'nein' end sperren
+        ,case when exists (select 1 from t313kblz b
+                            where b.betrieb = a.manr and b.konto = a.adrn and b.satzart = 'K'
+                              and trim(b.mandat) is not null) then 'ja' else 'nein' end mandat
+    from t056ad a
+   where a.manr in (30, 70) and a.sart = 'K'
+), auswahl as (
+  select k.* from kd k where k.sperren = 'ja' or k.kzbk = '2' or k.mandat = 'ja'
+), lief as (
+  select b.manr, b.kdnr, b.aart, count(*) n
+    from t081auk b
+    join t082auli l on l.manr = b.manr and l.ainr = b.ainr
+    join auswahl k on k.manr = b.manr and k.adrn = b.kdnr
+   where l.stat in ('1', '2', '3', '4') and l.renr <> 99999999 and nvl(b.stat, ' ') <> '9'
+   group by b.manr, b.kdnr, b.aart
+), lief_kd as (
+  select f.manr, f.kdnr, sum(f.n) lieferungen, listagg(f.aart || ' ' || f.n, ', ') within group (order by f.aart) arten
+    from lief f
+   group by f.manr, f.kdnr
+), rueck as (
+  select b.manr, b.kdnr, count(distinct b.ainr) auftraege
+    from t081auk b
+    join t088rue r on r.manr = b.manr and r.ainr = b.ainr
+    join auswahl k on k.manr = b.manr and k.adrn = b.kdnr
+   where nvl(b.stat, ' ') <> '9'
+     and not exists (select 1 from t082auli l
+                      where l.manr = b.manr and l.ainr = b.ainr
+                        and l.stat in ('1', '2', '3', '4') and l.renr <> 99999999)
+   group by b.manr, b.kdnr
+)
+select k.sperren, k.manr betrieb, k.adrn kunde, k.name, k.kzbk bankeinzug, k.mandat
+      ,case when k.fr3 = 1 then 'inaktiv' end inaktiv
+      ,nvl(l.lieferungen, 0) offene_lieferungen, l.arten auftragsarten
+      ,nvl(r.auftraege, 0) nur_rueckstand
+  from auswahl k
+  left join lief_kd l on l.manr = k.manr and l.kdnr = k.adrn
+  left join rueck r on r.manr = k.manr and r.kdnr = k.adrn
+ order by k.sperren, k.manr, offene_lieferungen desc, k.adrn;
