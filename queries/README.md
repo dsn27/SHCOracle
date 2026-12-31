@@ -13,6 +13,7 @@ Geprüfte, wiederverwendbare Abfragen. Dateikopf je Datei: Zweck, Mandant(en), D
 | `bs_laenderstamm_pruefen.sql` | Länderstamm (`T065SCH` `LS`) gegen ISO-Tabelle prüfen und korrigieren (Land in E-Rechnungen), BS | DML |
 | `t337infp_zugferd_je_branche.sql` | ZUGFeRD-Kennzeichen (`T337INFP` `S13`) für alle Kunden einer Branche setzen, KBS | DML |
 | `kbs_erechnung_datenabgleich_import.sql` | Excel „eRechnung Datenabgleich“ in `T679ERK`, `T056AD`, `T337INFP` einspielen, KBS – **eingespielt am 31.12.2026** | DML |
+| `bs_fakturiersperre_sepa.sql` | BS (Betrieb 30 und 70): Fakturiersperre für SEPA-Kunden in Kundenstamm und offenen Aufträgen – **Entwurf 2026-12-31** | DML |
 | `kbs_fakturiersperre_sepa.sql` | KBS: Fakturiersperre für die SEPA-Kunden in Kundenstamm und offenen Aufträgen setzen und später aufheben – **gesetzt am 31.12.2026, Aufheben nach dem SHC-Update offen** | DML |
 | `kbs_bestandsdatei_lager72.sql` | Bestandsdatei Lager 72 (KBS) | SELECT |
 | `kbs_kundenliste_vertriebsmerkmale.sql` | Kunden eines Vertreters mit Vertriebsmerkmalen (T337INFP), KBS | SELECT |
