@@ -2,7 +2,8 @@
 --           (Kundenwunsch vom 30.12.2026: SEPA-Mandate werden in der eRechnung bis zum nächsten Update nicht sauber
 --           verarbeitet). Muss vor Montag, 04.01.2027 im Kundenstamm stehen.
 -- Mandant : KBS (Schema SHC, MANR = 46)
--- Status  : Sperre gesetzt und committet 2026-12-31 (114 Kunden, in neuer Sitzung geprüft). Aufheben nach dem SHC-Update offen.
+-- Status  : Kundenstamm (114 Kunden) und offene Aufträge (307 Lieferungen, 307 Köpfe) gesperrt und committet 2026-12-31.
+--           Offen: Aufträge nur mit Rückstand (Schritt 8), Aufheben nach dem SHC-Update.
 -- Hinweis : FAKTSP wirkt nur auf NEUE Aufträge (Kopie nach T081AUK.KZPORTO / T082AULI.KZPORTO bei der Neuanlage).
 --           Die Faktura prüft nur T082AULI.KZPORTO (Quelltext 2026-12-31, siehe NOTES.md), nicht FAKTSP.
 --           Offene Aufträge/Lieferungen bleiben frei. Beim Aufheben genauso: Stamm UND inzwischen angelegte Aufträge.
@@ -113,6 +114,7 @@ select (select count(*) from t082auli_bak_20261231_fs) as lieferungen
   from dual;
 
 -- 7) Sperre in Lieferung und Auftragskopf (ohne AutoCommit), erwartet: je 307 Zeilen
+--    Ergebnis 2026-12-31: Kontrolle 307 / 307 / 0 (Lieferungen gesperrt / Köpfe gesperrt / Status geändert), committet.
 update t082auli l
    set l.kzporto = 1
  where l.manr = 46
@@ -126,7 +128,56 @@ update t081auk b
    and nvl(b.kzporto, 0) = 0
    and b.ainr in (select s.ainr from t081auk_bak_20261231_fs s);
 
--- Offen: die 449 Aufträge, zu denen es nur Rückstände gibt (woher bekommt eine neue Teillieferung KZPORTO?)
+-- 8) Aufträge nur mit Rückstand (449): woher bekommt eine neue Teillieferung KZPORTO, aus Auftrag oder voriger Lieferung? (nur lesend)
+with rueck as (
+  select distinct b.manr, b.ainr, b.aart, b.kdnr, b.stat, b.kzporto
+    from t081auk b
+    join t088rue r on r.manr = b.manr and r.ainr = b.ainr
+   where b.manr = 46
+     and b.kdnr in (select t.adrn from tmp_kd_faktsp_20261231 t)
+     and nvl(b.stat, ' ') <> '9'
+     and not exists (select 1 from t082auli l
+                      where l.manr = b.manr and l.ainr = b.ainr
+                        and l.stat in ('1', '2', '3', '4') and l.renr <> 99999999)
+), letzte as (
+  select l.manr, l.ainr, max(l.lauf) as lauf
+    from t082auli l
+    join rueck r on r.manr = l.manr and r.ainr = l.ainr
+   group by l.manr, l.ainr
+), laeufe as (
+  select l.manr, l.ainr, l.lauf, nvl(l.kzporto, 0) as kz
+        ,lag(nvl(l.kzporto, 0)) over (partition by l.manr, l.ainr order by l.lauf) as kz_vorher
+        ,nvl(b.kzporto, 0) as kz_kopf
+    from t082auli l
+    join t081auk b on b.manr = l.manr and b.ainr = l.ainr
+   where l.manr = 46
+     and l.ainr in (select x.ainr from t082auli x where x.manr = 46 and x.kzporto = 1
+                    union
+                    select y.ainr from t081auk y where y.manr = 46 and y.kzporto = 1)
+)
+select '1 Nur Rueckstand, Art ' || r.aart || ', Auftragsstatus ' || r.stat as bereich
+      ,count(*) as anzahl
+      ,'Kunden ' || count(distinct r.kdnr) || ' / letzte Lieferung Status ' || nvl(l.stat, 'keine')
+       || ' / Sperre dort ' || nvl(to_char(l.kzporto), 'leer') as info
+  from rueck r
+  left join letzte z on z.manr = r.manr and z.ainr = r.ainr
+  left join t082auli l on l.manr = z.manr and l.ainr = z.ainr and l.lauf = z.lauf
+ group by r.aart, r.stat, l.stat, l.kzporto
+union all
+select '2 Folgelieferung, vorige ' || f.kz_vorher || ', Auftrag ' || f.kz_kopf || ', neue ' || f.kz
+      ,count(*)
+      ,'Auftraege ' || count(distinct f.ainr)
+  from laeufe f
+ where f.kz_vorher is not null
+ group by f.kz_vorher, f.kz_kopf, f.kz
+union all
+select '3 Code ' || s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ')
+  from user_source s
+ where s.type = 'PACKAGE BODY'
+   and (   (s.name = 'SHC_LE_DRUCK' and s.line between 15480 and 15585)
+        or (s.name = 'SHC_DRUCKVK'  and s.line between 85 and 145)
+        or (s.name = 'SHC_EK010_4'  and s.line between 1270 and 1315))
+ order by 1, 2;
 
 -- Später: Sperre im Stamm wieder aufheben (alle 114 hatten vorher 0)
 /*
