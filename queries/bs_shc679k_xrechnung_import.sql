@@ -392,6 +392,21 @@ select p.manr, p.renr, p.kdnr, t.name, p.status, p.fdatum fakturiert, p.ddatum g
   left join t056ad t on t.manr = p.manr and t.sart = 'K' and t.adrn = p.kdnr
  where p.manr in (30, 70) and p.art = 'XR' and p.status not in ('4', '9')
  order by p.manr, p.fdatum;
+--   Ergebnis 2026-12-31: weiter 29, alle Status 1, ohne XML, nirgends anders versendet. 16 x Nur manueller Versand = J (14 x 30/363353,
+--   70/302128, 70/303324); 1 x 30/28796 (25.09.); 2 x 70/303142 (11.11.); 1 x 70/302175 mit Fehler 3002 (Rechnungskopf nicht ermittelt);
+--   9 x Betrieb 70 vom 22.12. (303618, 303324) ohne Fehlertext. In Betrieb 70 wurde seit dem 21.12. keine XRechnung versendet (4h)!
+
+-- 4j) Alle XRechnungen seit 01.12.: Was unterscheidet versendete von hängenden?
+select p.manr, p.renr, p.kdnr, p.status, p.fdatum fakturiert, p.vdatum versendet, p.mversand nur_manuell
+      ,case when p.xmlcontent  is null then 'nein' else 'ja' end xml_da
+      ,case when p.filecontent is null then 'nein' else 'ja' end pdf_da
+      ,p.xml_version, e.ausgabedateien, p.anzaufb, p.druckid, p.t390printgrp_printgrpid druckgruppe
+      ,trim(t.leitwegid) leitwegid, trim(t.land) land, p.fnummer, substr(p.bemerkung, 1, 150) bemerkung
+  from t679erp p
+  left join t679erk e on e.manr = p.manr and e.kdnr = p.kdnr and e.art = p.art
+  left join t056ad t on t.manr = p.manr and t.sart = 'K' and t.adrn = p.kdnr
+ where p.manr in (30, 70) and p.art = 'XR' and p.fdatum >= date '2026-12-01'
+ order by p.manr, p.fdatum;
 
 
 -- #####################################################################################
