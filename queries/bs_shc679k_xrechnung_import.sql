@@ -433,16 +433,63 @@ select 'DBMS_JOB', to_char(d.job), case d.broken when 'Y' then 'FALSE' else 'TRU
 
 
 -- #####################################################################################
--- TEIL B: Import am 31.12.2026 (Zeitpunkt mit dem Kunden abstimmen: vor oder nach dem letzten Rechnungslauf)
+-- TEIL B: Import am 31.12.2026 (entschieden Benutzer 31.12.: VOR dem Nachtlauf um 23 Uhr)
 -- #####################################################################################
 
 -- -------------------------------------------------------------------------------------
--- Schritt 5: 4a und 4c wiederholen und mit dem Ergebnis der Vorbereitung vergleichen (Pflege seit dem 28.12.?)
+-- Schritt 5: Startprüfung (nur lesend, fasst 4a-4c und 5b zusammen). Direkt vor Schritt 6 ausführen.
+--   Erwartete Zeilen beim MERGE in Schritt 7 = Zeile 3 + Zeile 4; beim DELETE in 7b = Zeile 5.
+--   Zeile 7 > 0: zuerst diese Mail-Rechnungen im SHC679 versenden, dann Prüfung wiederholen.
 -- -------------------------------------------------------------------------------------
+with x as (
+  select t.*
+        ,case when exists (select 1 from tmp_t679erk_20261231 y
+                            where y.manr = t.manr and y.kdnr = t.kdnr and y.art = 'M') then 1 else 0 end hat_m
+    from tmp_t679erk_20261231 t
+), wechsel as (
+  select r.manr, r.kdnr
+    from t679erk r
+    join x on x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR' and x.hat_m = 0
+   where r.art = 'M'
+), v as (
+  select x.manr, x.kdnr, x.art
+        ,case when r.kdnr is null then 1 else 0 end neu
+        ,case when r.kdnr is not null
+               and (x.mail           <> nvl(trim(r.mail), '#')
+                 or x.druck          <> nvl(trim(r.druck), '#')
+                 or x.drucker        <> nvl(trim(r.drucker), '#')
+                 or x.gutsch         <> nvl(trim(r.gutsch), '#')
+                 or x.xml_version    <> nvl(trim(r.xml_version), '#')
+                 or x.ausgabedateien <> nvl(trim(r.ausgabedateien), '#')
+                 or x.sammelmail     <> nvl(trim(r.sammelmail), '#')) then 1 else 0 end geaendert
+    from x
+    left join t679erk r on r.manr = x.manr and r.kdnr = x.kdnr and r.art = x.art
+)
+select 1 nr, 'Zeilen in der Hilfstabelle' pruefung, count(*) ist, '5302' erwartet, null hinweis from x
+union all
+select 2, 'Kunden, die es in SHCWare nicht gibt', count(*), '0', null from x
+ where not exists (select 1 from t056ad k where k.manr = x.manr and k.sart = 'K' and k.adrn = x.kdnr)
+union all
+select 3, 'Neue Eintraege', nvl(sum(v.neu), 0), '5198', null from v
+union all
+select 4, 'Vorhandene Eintraege, die sich aendern', nvl(sum(v.geaendert), 0), 'hoechstens 20', null from v
+union all
+select 5, 'Mail-Eintraege, die geloescht werden', count(*), '120', null from wechsel
+union all
+select 6, 'Offene Mail-Rechnungen dieser Kunden', count(*), '1 (vom 09.10.)'
+      ,min('Rechnung ' || p.renr || ', Kunde ' || p.kdnr) from t679erp p
+ where p.art = 'M' and p.status not in ('4', '9')
+   and exists (select 1 from wechsel w where w.manr = p.manr and w.kdnr = p.kdnr)
+union all
+select 7, 'davon heute fakturiert', count(*), '0', null from t679erp p
+ where p.art = 'M' and p.status not in ('4', '9') and p.fdatum >= trunc(sysdate)
+   and exists (select 1 from wechsel w where w.manr = p.manr and w.kdnr = p.kdnr)
+ order by 1;
+
 
 -- 5b) Offene Mail-Rechnungen der 120 Kunden, direkt vor 6 wiederholen. SHC_RAMAIL (Z. 4021) nimmt die Mailadresse beim Versand aus dem
 --     AKTUELLEN T679ERK-Eintrag: Wird der M-Eintrag gelöscht, solange Rechnungen offen sind, fehlt ihnen der Empfänger.
---     -> 7b erst ausführen, wenn es keine Zeile OFFEN gibt (am besten nach dem Nachtlauf um 23 Uhr).
+--     Ergebnis 2026-12-31: 1 offen (Status 1, vom 09.10.2026, Altfall), 34 nachts und 2 tagsüber versendet, letzte Fakturierung 28.12.
 select case when p.status <> '4' then 'OFFEN, Status ' || p.status
             when to_char(p.vdatum, 'HH24') = '23' then 'versendet nachts (23 Uhr)'
             else 'versendet tagsueber' end stand
@@ -503,7 +550,7 @@ using (select x.manr, x.kdnr, x.art, x.mail, x.druck, x.drucker, x.gutsch
 
 
 -- 7b) Alte Mail-Einträge (M) der Kunden löschen, die laut Excel auf XR wechseln (entschieden Benutzer 2026-12-31).
---     Erwartet: 120. Gleiche Sitzung wie 7, noch vor dem commit. Vorher muss 5b ohne OFFEN-Zeile sein.
+--     Erwartet: 120. Gleiche Sitzung wie 7, noch vor dem commit. Vorher muss Schritt 5 Zeile 7 = 0 sein.
 delete from t679erk r
  where r.manr in (30, 70) and r.art = 'M'
    and exists     (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR')
