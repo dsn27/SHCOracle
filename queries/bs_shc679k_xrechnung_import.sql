@@ -4,7 +4,7 @@
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
 -- Status  : ENTWURF 2026-12-28, Teil A abgeschlossen (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
 -- Hinweis : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
---           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-28): M vorerst NICHT löschen, 7b entfällt.
+--           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-28): M vorerst NICHT löschen, 7b entfällt (31.12. bestätigt).
 --           SHCWare versendet dann beides (4f): Mail an den Kunden wie bisher, XRechnung zusätzlich an die eigene Adresse.
 --
 -- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
@@ -134,7 +134,7 @@ select x.manr, x.art, count(*) zeilen
 
 -- 3b) Auffällige Kunden einzeln
 --     Ergebnis 2026-12-28 (16 Zeilen): 9 inaktiv, 3 Namen nur andere Schreibweise/Sonderzeichen -> kein falscher Kunde.
---     Vom Kunden im Stamm zu ergänzen: PLZ/Ort 30/367432, 70/300940; PLZ 70/300372, 70/302276 (Malta, Land steht auf D).
+--     Fehlende Stammdaten pflegt der Vertrieb, nicht Teil des Imports (Benutzer 2026-12-31): PLZ/Ort 30/367432, 70/300940; PLZ 70/300372, 70/302276 (Malta, Land steht auf D).
 select x.manr, x.kdnr, x.name name_excel, t.name name_shcware, t.fr3, t.plz, t.ort, t.land
       ,case when t.adrn is null then 'nicht in SHCWare'
             when upper(trim(t.name)) <> upper(trim(x.name)) then 'Name abweichend'
@@ -379,6 +379,19 @@ select p.manr, p.status
       ,case when e.kdnr is null then 'kein XR-Eintrag'
             when lower(e.mail) like 'rechnungsversand@%' then 'eigene Adresse' else 'Kundenadresse' end
  order by 1, 3, 2, 4;
+
+-- 4i) Nicht versendete XRechnungen (Status weder 4 noch 9) einzeln. ANDERS_VERSENDET > 0 = Rechnung ging über eine andere Position raus
+select p.manr, p.renr, p.kdnr, t.name, p.status, p.fdatum fakturiert, p.ddatum gedruckt, p.vdatum versendet
+      ,p.mail, p.mversand nur_manuell, p.lauf, l.status lauf_status
+      ,case when p.xmlcontent is null then 'nein' else 'ja' end xml_da
+      ,(select count(*) from t679erp v
+         where v.manr = p.manr and v.renr = p.renr and v.status = '4') anders_versendet
+      ,p.fnummer, substr(p.bemerkung, 1, 200) bemerkung
+  from t679erp p
+  left join t679erl l on l.lauf = p.lauf
+  left join t056ad t on t.manr = p.manr and t.sart = 'K' and t.adrn = p.kdnr
+ where p.manr in (30, 70) and p.art = 'XR' and p.status not in ('4', '9')
+ order by p.manr, p.fdatum;
 
 
 -- #####################################################################################
