@@ -357,6 +357,34 @@ select '4 Protokoll ' || c.tabelle || ' ' || f.feldname, null, null
  group by c.tabelle, f.feldname, trunc(c.datum), c.sac
  order by 1, 2, 4;
 
+--   Ergebnis 2026-12-31: leer sind genau die 21 USt-IDs aus 3d-3 und die 12 Steuernummern, von der KBS selbst (KRAN) ab dem 28.12. gepflegt.
+--   Neu im SHC679K und nicht in der Excel: 13496 und 31099 (Art XR, Mail geht direkt an den Kunden) -> Import fasst sie nicht an.
+-- 4c) Würde der Import Nummern überschreiben, die seit dem 28.12. gepflegt wurden? (nur lesend) Spalte ERGEBNIS = PRUEFEN ansehen
+with p as (
+  select c.datum, c.sac, f.feldname, f.inhalt_alt, f.inhalt_neu
+        ,'|' || c.keyinhalt || '|' as schluessel
+    from t310cp1 c
+    join t310cp3 f on f.cid = c.cid and f.tabelle = c.tabelle
+   where c.datum >= date '2026-12-28'
+     and c.tabelle = 'T056AD'
+     and c.keyinhalt like '46|%'
+     and f.feldname in ('IDNR', 'REFNR')
+)
+select x.adrn as kdnr, x.name, p.feldname as feld
+      ,to_char(p.datum, 'dd.mm. hh24:mi') as geaendert, p.sac
+      ,p.inhalt_alt as alt, p.inhalt_neu as neu
+      ,case when p.feldname = 'IDNR' then a.idnr else a.refnr end as heute
+      ,case when p.feldname = 'IDNR' then x.idnr else x.refnr end as nach_import
+      ,case when regexp_replace(upper(case when p.feldname = 'IDNR' then a.idnr else a.refnr end), '[^A-Z0-9]', '')
+               = regexp_replace(upper(case when p.feldname = 'IDNR' then x.idnr else x.refnr end), '[^A-Z0-9]', '')
+            then 'gleiche Nummer' else 'PRUEFEN' end as ergebnis
+  from p
+  join tmp_kd_erechnung_20261231 x on instr(p.schluessel, '|' || x.adrn || '|') > 0
+  join t056ad a on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+ where x.aktion = 'P'
+   and trim(case when p.feldname = 'IDNR' then a.idnr else a.refnr end) is not null
+ order by 10 desc, p.datum, x.adrn;
+
 -- 4b) Wie viele Zeilen fassen 6a bis 6c an? (Zahlen notieren, sie müssen in Schritt 6 genauso herauskommen)
 --     Generalprobe 2026-12-28: 309 / 1750 / 1750 / 0
 select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
