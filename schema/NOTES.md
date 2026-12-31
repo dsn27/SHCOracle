@@ -139,6 +139,9 @@ je Mandant ein Schema.
     vorgemerkt → nur wirklich geänderte Zeilen und alle Felder in einem `UPDATE` schreiben, Buchhaltung vorher informieren.
   - Änderungen an `T056AD` protokolliert SHCWare in `T310CP1`/`T310CP3` (nicht `LEITWEGID`).
   - `T056AD_PLZ_ORT_LISTE` schreibt PLZ/Ort in `T065SCH` (`SART = 'ORT'`), läuft nur bei Änderung von `PLZ`/`ORT`/`PLZPSF`/`PSFORT`.
+  - `T051ART` (Code gelesen 2026-12-31): Änderungen werden in `T310CP1`/`T310CP3` protokolliert, an die LVS-Schnittstelle
+    (`UH_T051ART_LVS_001`) übergeben und bei aktiver Kasse zur Replikation vorgemerkt. Matchcode nur bei `ARB1`/`ARBE`/`ARNR`/`FRA21`;
+    neue `KRNR` bucht die Statistik `T158ARST` um; `KAGR`/`SCAL`/`FONR`/`KRNR`/`PRGR` ziehen `T051KALK` nach.
   - `WECO` darf nicht geändert werden, wenn Buchungssätze (`T742BUPO`) existieren → ORA-20001.
   - `T042WKOM`: `RECNUM` kommt aus der Sequenz, `TELNR` leer → `' '`; Telefonumwandlung nur bei `TELKZ` `T`/`F`.
     `T065SCH`: `RECNUM` ebenfalls per Trigger (`_ORAFLEX`).

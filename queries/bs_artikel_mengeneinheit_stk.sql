@@ -3,7 +3,7 @@
 -- Mandant : BS, Betrieb 30 (BSM) und 70 (MHC). Beide nutzen denselben Artikelstamm unter MANR = 30
 --           (T070BETR.BETART) -> eine Änderung wirkt für beide Betriebe.
 -- Felder  : T051ART.TXMEVK (Mengeneinheit Verkauf), T051ART.TXMEEK (Mengeneinheit Einkauf), je VARCHAR2(4)
--- Status  : ENTWURF, Schritt 1 ausgeführt 2026-12-31. Änderung am 31.12.2026.
+-- Status  : ENTWURF, Schritte 1 und 2 ausgeführt 2026-12-31. Änderung am 31.12.2026.
 --
 -- ACHTUNG : Schritt 4 schreibt Produktivdaten -> Vorschau, Sicherung, AutoCommit AUS.
 -- =====================================================================================
@@ -65,6 +65,10 @@ select s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ') text
    and s.name in ('T051ART_TRIGGER', 'T051ART_ORAFLEX', 'T051ART_LVS', 'T051ART_KOLLEGENLAGER'
                  ,'T051ART_NULLTRIG', 'T051ART_NET_KASSE_REPL_TRIGGER', 'T051ART_PROT_TRIGGER')
  order by s.name, s.line;
+--   Ergebnis 2026-12-31: unkritisch, dieselben Trigger laufen bei einer Änderung im Artikelstamm-Programm.
+--     PROT_TRIGGER schreibt TXMEVK/TXMEEK alt/neu ins Änderungsprotokoll (T310CP1/T310CP3, Fehler werden verschluckt);
+--     LVS übergibt den Artikel an UH_T051ART_LVS_001 (Fehler nur im Log); NET_KASSE_REPL merkt ihn für die Kasse vor, falls sie
+--     aktiv ist (Fehler -> UPDATE bricht ab, dann rollback); TRIGGER (Matchcode), NULLTRIG, KOLLEGENLAGER, ORAFLEX: keine Wirkung.
 
 
 -- -------------------------------------------------------------------------------------
