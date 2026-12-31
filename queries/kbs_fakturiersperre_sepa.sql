@@ -4,6 +4,7 @@
 -- Mandant : KBS (Schema SHC, MANR = 46)
 -- Status  : Sperre gesetzt und committet 2026-12-31 (114 Kunden, in neuer Sitzung geprüft). Aufheben nach dem SHC-Update offen.
 -- Hinweis : FAKTSP wirkt nur auf NEUE Aufträge (Kopie nach T081AUK.KZPORTO / T082AULI.KZPORTO bei der Neuanlage).
+--           Die Faktura prüft nur T082AULI.KZPORTO (Quelltext 2026-12-31, siehe NOTES.md), nicht FAKTSP.
 --           Offene Aufträge/Lieferungen bleiben frei. Beim Aufheben genauso: Stamm UND inzwischen angelegte Aufträge.
 --           Jede geänderte T056AD-Zeile wird für DATEV vorgemerkt.
 --           Entscheidung 2026-12-31 (Benutzer): offene Aufträge/Lieferungen werden NICHT geändert, nur der Stamm.

@@ -275,6 +275,10 @@ je Mandant ein Schema.
   `SaveKopf` (5229: `:= 1` nur bei **Vorkasse**-Vertrag, Auftragsart ≠ Anzahlungsart, Lieferschein-Status ≤ 4);
   16919: `:= 2` plus `PORTO`, wenn `SHC_Anfuhr.Anfuhrkosten_Springer` > 0 liefert (Status ≤ 2, Lauf 1) – würde eine
   `1` überschreiben; Übernahme aus Gutschriftsgrund (`T065SCH` `SART = 'GGRUND'`, `ZAHL2`, Zeile 24649) ist auskommentiert.
+- **Fakturierung und Sperre** (Quelltextsuche `USER_SOURCE` KBS, 2026-12-31): Die Faktura prüft nur `T082AULI.KZPORTO = 1`
+  (`SHC_FAKT` 12324 „Ausstieg 11 - Fakturiersperre (Kzporto = 1) ist gesetzt“, `SHC_FAK1` 8742 `Not In (1)`). `T056AD.FAKTSP`
+  liest sie nicht; gelesen wird es fachlich nur bei der Neuanlage (`SHC_AB001` 3144), sonst nur in Adresspflege-/Übernahme-Packages und
+  Triggern. → Sperre im Kundenstamm wirkt nicht auf schon vorhandene Lieferungen. Nur Trefferzeilen gelesen, nicht mit Testlauf geprüft.
 - `LoadAuftragDefaults` läuft bei der **Neuanlage** (in `InitAuftrag`, Zeile 4702, auch beim Belegimport über
   `row670`) und beim **Kundenwechsel** im Auftrag (Zeile 31314) – nicht beim Laden/Speichern bestehender Aufträge.
   Der Rückgabewert des Exits `LOADAUFTRAGDEFAULTS` wird nicht ausgewertet (keine Meldung/kein Abbruch möglich).
