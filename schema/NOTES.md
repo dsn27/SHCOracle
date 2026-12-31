@@ -275,6 +275,15 @@ je Mandant ein Schema.
   `SaveKopf` (5229: `:= 1` nur bei **Vorkasse**-Vertrag, Auftragsart ≠ Anzahlungsart, Lieferschein-Status ≤ 4);
   16919: `:= 2` plus `PORTO`, wenn `SHC_Anfuhr.Anfuhrkosten_Springer` > 0 liefert (Status ≤ 2, Lauf 1) – würde eine
   `1` überschreiben; Übernahme aus Gutschriftsgrund (`T065SCH` `SART = 'GGRUND'`, `ZAHL2`, Zeile 24649) ist auskommentiert.
+- **Fakturierung und Sperre** (Quelltextsuche `USER_SOURCE` KBS, 2026-12-31): Die Faktura prüft nur `T082AULI.KZPORTO = 1`
+  (`SHC_FAKT` 12324 „Ausstieg 11 - Fakturiersperre (Kzporto = 1) ist gesetzt“, `SHC_FAK1` 8742 `Not In (1)`). `T056AD.FAKTSP`
+  liest sie nicht; gelesen wird es fachlich nur bei der Neuanlage (`SHC_AB001` 3144), sonst nur in Adresspflege-/Übernahme-Packages und
+  Triggern. → Sperre im Kundenstamm wirkt nicht auf schon vorhandene Lieferungen. Nur Trefferzeilen gelesen, nicht mit Testlauf geprüft.
+  Herkunft bei weiteren Lieferungen: Rückstandszuteilung nimmt `KZPORTO` aus dem Auftragskopf (`SHC_EK010_4` 1302), Split beim Druck aus
+  der bisherigen Lieferung (`SHC_LE_DRUCK` 15573). Daten passen dazu: vorige Lieferung 0, Auftrag 1 → neue 1 in 65 Fällen (0 in 35).
+  SHCWare setzt/löscht die Sperre an anderer Stelle selbst per `UPDATE T082AULI SET KZPORTO = 1/0` (`SHC_KIB_ABFRAGEN.doClearing`,
+  982–996, nur Lieferung, nicht Auftragskopf). Auftragsarten KBS: `AL` Lieferangebot, `GA` Rücksendung, `GD` Gutschrift Preisdifferenz,
+  `LE` Lieferschein, `LG` Garantie, `LR` LS Reparatur, `RR` Reparaturauftrag.
 - `LoadAuftragDefaults` läuft bei der **Neuanlage** (in `InitAuftrag`, Zeile 4702, auch beim Belegimport über
   `row670`) und beim **Kundenwechsel** im Auftrag (Zeile 31314) – nicht beim Laden/Speichern bestehender Aufträge.
   Der Rückgabewert des Exits `LOADAUFTRAGDEFAULTS` wird nicht ausgewertet (keine Meldung/kein Abbruch möglich).
@@ -436,6 +445,11 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   `ART` M = eMail, XR …; mehrere Arten je Kunde möglich → Duplikate beim Join), Zusatzinfos
   `T337INFP` `INFOKZ` `S10` = Rechnungskennzeichen, `S13` = ZUGFeRD, `LNR`, `REUST`;
   Branche = `T065SCH` `SART = 'BRANCHE'`, `SCHL = T056AD.KDSTAT`, Text in `TEXT4`.
+  Geprüft 2026-12-28 (KBS, MANR 46): 2.058 Sätze in `T679ERK`, **kein Kunde mit mehreren Arten**: 262 × `M`, 1.796 × `XR`.
+  `XML_VERSION` ist bei allen `XR` gefüllt (bei `M` leer), `DRUCK` immer; `AUSGABEDATEIEN` bei `XR` fast immer leer (= alles).
+  Seit dem Import am 2026-12-31 (KBS): nur noch `XR`, 1.755 Sätze, Versand an die eigene Adresse der KBS (Ausnahmen siehe Abfragedatei).
+  Trigger `T679ERK_PROT_TRIGGER` (Code gelesen, `SHC`): schreibt nur das Änderungsprotokoll `T310CP1`/`T310CP3`, ohne
+  `AUSGABEDATEIEN`, `XML_VERSION`, `SAMMELMAIL`, `MVERSAND`; Fehler werden abgefangen. Bei `BS` gibt es keinen Trigger.
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
   | Tabelle | Inhalt | typische Kennzahlen / Filter |
   |---|---|---|
