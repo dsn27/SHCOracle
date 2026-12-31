@@ -413,6 +413,7 @@ select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adr
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 5: Sicherung. Kontrolle: Original = Sicherung, T056AD 1750
+--   Ergebnis 2026-12-31: 2060 / 2060 / 1750
 -- -------------------------------------------------------------------------------------
 create table t679erk_bak_20261231 as
 select e.* from t679erk e
