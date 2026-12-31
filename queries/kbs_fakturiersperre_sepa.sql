@@ -179,6 +179,41 @@ select '3 Code ' || s.name, s.line, rtrim(s.text, chr(10) || chr(13) || ' ')
         or (s.name = 'SHC_EK010_4'  and s.line between 1270 and 1315))
  order by 1, 2;
 
+--    Ergebnis 2026-12-31: 449 ohne Sperre, davon 407 RR (Status 8, fertig abgerechnet mit Restrückstand) und 42 LE/LK/LT.
+--    Neue Lieferung aus der Rückstandszuteilung (SHC_EK010_4 1302) übernimmt KZPORTO aus dem Auftragskopf, Split beim Druck
+--    (SHC_LE_DRUCK 15573) aus der bisherigen Lieferung -> hier reicht die Sperre im Kopf.
+
+-- 9) Auftragskopf der Rückstandsaufträge sperren (Sicherung = Liste zum Aufheben). Erwartet: 449 Zeilen, Kontrolle 449 / 449 / 0
+create table t081auk_bak_20261231_rs as
+select b.*
+  from t081auk b
+ where b.manr = 46
+   and nvl(b.kzporto, 0) = 0
+   and nvl(b.stat, ' ') <> '9'
+   and b.kdnr in (select t.adrn from tmp_kd_faktsp_20261231 t)
+   and exists (select 1 from t088rue r where r.manr = b.manr and r.ainr = b.ainr);
+
+update t081auk b
+   set b.kzporto = 1
+ where b.manr = 46
+   and nvl(b.kzporto, 0) = 0
+   and b.ainr in (select s.ainr from t081auk_bak_20261231_rs s);
+
+select (select count(*) from t081auk_bak_20261231_rs) as sicherung
+      ,(select count(*) from t081auk b
+          join t081auk_bak_20261231_rs s on s.manr = b.manr and s.ainr = b.ainr
+         where b.kzporto = 1) as auftrag_gesperrt
+      ,(select count(*) from t081auk b
+          join t082auli l on l.manr = b.manr and l.ainr = b.ainr
+         where b.manr = 46
+           and b.kdnr in (select t.adrn from tmp_kd_faktsp_20261231 t)
+           and nvl(b.stat, ' ') <> '9'
+           and l.stat in ('1', '2', '3', '4') and l.renr <> 99999999
+           and nvl(l.kzporto, 0) = 0) as offene_lief_ohne_sperre
+  from dual;
+
+-- Beim Aufheben beachten: Stamm (114), Belege aus den Sicherungen *_FS und *_RS UND alle seit dem 31.12.2026 neu angelegten
+-- Aufträge/Lieferungen dieser Kunden. Schon vorher gesperrt war 1 Rückstandsauftrag (Art LE) -> nicht in den Sicherungen, nicht anfassen.
 -- Später: Sperre im Stamm wieder aufheben (alle 114 hatten vorher 0)
 /*
 update t056ad a
