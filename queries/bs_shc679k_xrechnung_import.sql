@@ -439,6 +439,7 @@ select 'DBMS_JOB', to_char(d.job), case d.broken when 'Y' then 'FALSE' else 'TRU
 -- -------------------------------------------------------------------------------------
 -- Schritt 5: Startprüfung (nur lesend, fasst 4a-4c und 5b zusammen). Direkt vor Schritt 6 ausführen.
 --   Erwartete Zeilen beim MERGE in Schritt 7 = Zeile 3 + Zeile 4; beim DELETE in 7b = Zeile 5.
+--   Ergebnis 2026-12-31: 5302 / 0 / 5198 / 17 / 120 / 0 / 0 -> MERGE erwartet 5215 Zeilen, DELETE (7b) 120.
 --   Zeile 7 > 0: zuerst diese Mail-Rechnungen im SHC679 versenden, dann Prüfung wiederholen.
 -- -------------------------------------------------------------------------------------
 with x as (
