@@ -4,7 +4,7 @@
 --           (verschiedene Kunden!) -> immer MANR UND KDNR joinen.
 -- Status  : ENTWURF 2026-12-28, Teil A abgeschlossen (4b am 31.12.). Import (Teil B) erst am 31.12.2026.
 -- Hinweis : 120 Kunden in Betrieb 30 haben heute Art M (Mail an den Kunden) und stehen in der Excel als XR. ART gehört zum
---           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-28): M vorerst NICHT löschen, 7b entfällt (31.12. bestätigt).
+--           Schlüssel -> der Import legt XR neben M an. Entschieden (Benutzer 2026-12-31): 120 Kunden ganz auf XR umstellen, M löschen (7b).
 --           SHCWare versendet dann beides (4f): Mail an den Kunden wie bisher, XRechnung zusätzlich an die eigene Adresse.
 --
 -- ACHTUNG : Teil B ändert Produktivdaten! Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
@@ -440,6 +440,24 @@ select 'DBMS_JOB', to_char(d.job), case d.broken when 'Y' then 'FALSE' else 'TRU
 -- Schritt 5: 4a und 4c wiederholen und mit dem Ergebnis der Vorbereitung vergleichen (Pflege seit dem 28.12.?)
 -- -------------------------------------------------------------------------------------
 
+-- 5b) Offene Mail-Rechnungen der 120 Kunden, direkt vor 6 wiederholen. SHC_RAMAIL (Z. 4021) nimmt die Mailadresse beim Versand aus dem
+--     AKTUELLEN T679ERK-Eintrag: Wird der M-Eintrag gelöscht, solange Rechnungen offen sind, fehlt ihnen der Empfänger.
+--     -> 7b erst ausführen, wenn es keine Zeile OFFEN gibt (am besten nach dem Nachtlauf um 23 Uhr).
+select case when p.status <> '4' then 'OFFEN, Status ' || p.status
+            when to_char(p.vdatum, 'HH24') = '23' then 'versendet nachts (23 Uhr)'
+            else 'versendet tagsueber' end stand
+      ,count(*) rechnungen, count(distinct p.kdnr) kunden
+      ,min(p.fdatum) fakturiert_von, max(p.fdatum) fakturiert_bis, max(p.vdatum) zuletzt_versendet
+  from t679erp p
+ where p.manr = 30 and p.art = 'M' and p.status <> '9'
+   and (p.status <> '4' or p.fdatum >= date '2026-12-01')
+   and exists     (select 1 from tmp_t679erk_20261231 x where x.manr = p.manr and x.kdnr = p.kdnr and x.art = 'XR')
+   and not exists (select 1 from tmp_t679erk_20261231 x where x.manr = p.manr and x.kdnr = p.kdnr and x.art = 'M')
+ group by case when p.status <> '4' then 'OFFEN, Status ' || p.status
+               when to_char(p.vdatum, 'HH24') = '23' then 'versendet nachts (23 Uhr)'
+               else 'versendet tagsueber' end
+ order by 1;
+
 -- -------------------------------------------------------------------------------------
 -- Schritt 6: Sicherung. Kontrolle: beide Zahlen gleich
 -- -------------------------------------------------------------------------------------
@@ -484,17 +502,18 @@ using (select x.manr, x.kdnr, x.art, x.mail, x.druck, x.drucker, x.gutsch
       values (q.manr, q.kdnr, q.art, q.mail, q.druck, q.drucker, q.gutsch, q.xml_version, q.ausgabedateien, q.sammelmail);
 
 
--- 7b) ENTFÄLLT VORERST (Benutzer 2026-12-28), nur bei späterer Bestätigung: alte Mail-Einträge (M) der Kunden löschen, die laut Excel auf XR wechseln
---     (erwartet: 120; gleiche Sitzung wie 7, noch vor dem commit)
--- delete from t679erk r
---  where r.manr in (30, 70) and r.art = 'M'
---    and exists     (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR')
---    and not exists (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'M');
+-- 7b) Alte Mail-Einträge (M) der Kunden löschen, die laut Excel auf XR wechseln (entschieden Benutzer 2026-12-31).
+--     Erwartet: 120. Gleiche Sitzung wie 7, noch vor dem commit. Vorher muss 5b ohne OFFEN-Zeile sein.
+delete from t679erk r
+ where r.manr in (30, 70) and r.art = 'M'
+   and exists     (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'XR')
+   and not exists (select 1 from tmp_t679erk_20261231 x where x.manr = r.manr and x.kdnr = r.kdnr and x.art = 'M')
+   and exists     (select 1 from t679erk n where n.manr = r.manr and n.kdnr = r.kdnr and n.art = 'XR');
 
 
 -- -------------------------------------------------------------------------------------
 -- Schritt 8: Kontrolle in derselben Sitzung. Erwartet: ZEILEN = GLEICH (2 / 2852 / 2448, abzüglich nicht in SHCWare
---   vorhandener Kunden aus Schritt 3), FREMD_GEAENDERT = 0 (mit 7b: 120) -> commit; sonst rollback;
+--   vorhandener Kunden aus Schritt 3), FREMD_GEAENDERT = 120 (die in 7b gelöschten Mail-Einträge) -> commit; sonst rollback;
 --   FREMD_GEAENDERT = Einträge außerhalb der Excel, die sich gegenüber der Sicherung geändert haben (beide Betriebe).
 -- -------------------------------------------------------------------------------------
 select x.manr, x.art, count(*) zeilen

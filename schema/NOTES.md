@@ -129,6 +129,8 @@ je Mandant ein Schema.
     - Einträge des Musterkunden (`T070BETR.DEFK`, `BS`: 100000) gelten für alle Kunden ohne eigenen Eintrag derselben Art.
     - Vorrang vor `T679ERK.MAIL` hat die Rechnungsmail am Auftrag (`T381ZUSA.RECHNUNGSMAIL`), dann `R-MAIL` (`T042WKOM`, `SART = 'AN'`)
       der Lieferanschrift (`T071LBAN.ANSNR`).
+    - Beim Versand nimmt Z. 4021 die Adresse aus dem **aktuellen** `T679ERK`-Eintrag, nicht aus der Position → Einträge erst löschen, wenn
+      keine offenen Positionen (`STATUS` unter 4) dieser Art mehr da sind.
     - `Update_Mail_Adresse` (Aufruf aus SHC679) filtert nicht nach `ART` → bei Kunden mit mehreren Arten falsche Adresse möglich.
     - `SHC_FAKT.isLaufWechsel`: Kunden mit `XR` (oder `ZF` außer EXTENDED) bekommen nur eine Lieferung je Rechnung.
     - `T679ERP` = Versandpositionen je Rechnung, `STATUS`: 0 neu, 1 gedruckt, 2 übertragen, 3 abgeholt, 4 versendet, 9 gelöscht.
