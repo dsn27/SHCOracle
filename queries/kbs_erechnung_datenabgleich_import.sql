@@ -324,6 +324,39 @@ select '2 Manueller Versand', null, e.kdnr
 -- Schritt 4: Schritt 3 (Vorschau) wiederholen und mit dem Ergebnis vom 28.12. vergleichen
 --   Erwartet abweichend wegen 3d: STEUERNR davon Punkt 1224, USTID davon Punkt 43. Zusätzlich 4b.
 -- -------------------------------------------------------------------------------------
+--   Ergebnis 2026-12-31: wie am 28.12. bis auf: STEUERNR 12 x und USTID 21 x inzwischen leer (alle bekommen '.', kein Wert geht
+--   verloren; Punkt statt Wert 1212 + 12 = 1224, 22 + 21 = 43), Zeile 27 = 5 statt 3 (2 neue Einträge). Klärung mit 4a.
+-- 4a) Was hat sich seit dem 28.12. geändert? (nur lesend)
+select '1 Eintrag nicht in Excel' bereich, e.kdnr kdnr, a.name name
+      ,'Art ' || e.art || ', Mail ' || e.mail || ', Druck ' || e.druck info
+  from t679erk e
+  left join t056ad a on a.manr = e.manr and a.sart = 'K' and a.adrn = e.kdnr
+ where e.manr = 46
+   and not exists (select 1 from tmp_kd_erechnung_20261231 x where x.adrn = e.kdnr)
+union all
+select '2 USt-ID jetzt leer', x.adrn, x.name
+      ,'wird ' || x.idnr || ', Steuernummer heute ' || a.refnr
+  from tmp_kd_erechnung_20261231 x
+  join t056ad a on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+ where x.aktion = 'P' and trim(a.idnr) is null
+union all
+select '3 Steuernummer jetzt leer', x.adrn, x.name
+      ,'wird ' || x.refnr || ', USt-ID heute ' || a.idnr
+  from tmp_kd_erechnung_20261231 x
+  join t056ad a on a.manr = 46 and a.sart = 'K' and a.adrn = x.adrn
+ where x.aktion = 'P' and trim(a.refnr) is null
+union all
+select '4 Protokoll ' || c.tabelle || ' ' || f.feldname, null, null
+      ,to_char(trunc(c.datum), 'dd.mm.yyyy') || ', Sachb. ' || c.sac || ', Anzahl ' || count(*)
+  from t310cp1 c
+  join t310cp3 f on f.cid = c.cid and f.tabelle = c.tabelle
+ where c.datum >= date '2026-12-28'
+   and c.keyinhalt like '46|%'
+   and (   (c.tabelle = 'T056AD'  and f.feldname in ('IDNR', 'REFNR'))
+        or (c.tabelle = 'T679ERK' and f.feldname in ('ART', 'MAIL')))
+ group by c.tabelle, f.feldname, trunc(c.datum), c.sac
+ order by 1, 2, 4;
+
 -- 4b) Wie viele Zeilen fassen 6a bis 6c an? (Zahlen notieren, sie müssen in Schritt 6 genauso herauskommen)
 --     Generalprobe 2026-12-28: 309 / 1750 / 1750 / 0
 select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
