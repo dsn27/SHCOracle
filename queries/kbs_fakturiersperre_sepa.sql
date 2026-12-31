@@ -2,7 +2,7 @@
 --           (Kundenwunsch vom 30.12.2026: SEPA-Mandate werden in der eRechnung bis zum nächsten Update nicht sauber
 --           verarbeitet). Muss vor Montag, 04.01.2027 im Kundenstamm stehen.
 -- Mandant : KBS (Schema SHC, MANR = 46)
--- Status  : IN ARBEIT. Schritte 1 bis 4 ausgeführt 2026-12-31, Bestätigung des COMMIT steht noch aus.
+-- Status  : Sperre gesetzt und committet 2026-12-31 (114 Kunden, in neuer Sitzung geprüft). Aufheben nach dem SHC-Update offen.
 -- Hinweis : FAKTSP wirkt nur auf NEUE Aufträge (Kopie nach T081AUK.KZPORTO / T082AULI.KZPORTO bei der Neuanlage).
 --           Offene Aufträge/Lieferungen bleiben frei. Beim Aufheben genauso: Stamm UND inzwischen angelegte Aufträge.
 --           Jede geänderte T056AD-Zeile wird für DATEV vorgemerkt.
