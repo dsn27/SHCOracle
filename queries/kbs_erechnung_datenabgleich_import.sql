@@ -2,7 +2,7 @@
 -- Zweck   : Excel „Import - eRechnung Datenabgleich“ (KBS, Mail vom 2026-12-28) einspielen:
 --           T679ERK (E-Rechnungsversand, SHC679K), T056AD (REFNR, IDNR, LEITWEGID), T337INFP (S10, S13)
 -- Mandant : SHC / KBS (MANR = 46)
--- Status  : IN ARBEIT 2026-12-28. Teil A (Schritt 1 bis 3e) ausgeführt, Teil B als Entwurf (nur mit Testdaten geprüft). Import erst am 31.12.2026.
+-- Status  : EINGESPIELT und committet 2026-12-31 (309 gelöscht, 1.750 gepflegt/neu, 1.750 Kundenstämme). Offen: Schritt 8 (Kontrolle, Testrechnung).
 --           Schwesterablauf für BS: queries/bs_shc679k_xrechnung_import.sql
 -- ACHTUNG : Änderungen nur Schritt für Schritt, AutoCommit in PL/SQL Developer AUS.
 -- Excel   : 2.059 Kunden, keine Duplikate. Spalte B = Kundennummer (1.750, AKTION 'P' pflegen) oder „löschen“ (309, 'L').
@@ -18,6 +18,7 @@
 --           Leere „EMAIL Kopie“ = vorhandenes CC behalten (26 Kunden, Benutzer 2026-12-28).
 --           29538 (EGU) fehlt in der Excel, vom Benutzer gemeldet: direkt in SHCWare nachgepflegt -> der Import fasst ihn nicht an.
 -- Offen   : - Kunde klärt: manueller Versand (MVERSAND 'J') bei 17212, 17863, 29235, 29357, 31546.
+--           - Kunde klärt: 13496 und 31099 (neu, nicht in der Excel) senden direkt an den Kunden statt an rechnungsversand@.
 -- =====================================================================================
 
 -- -------------------------------------------------------------------------------------
@@ -478,6 +479,7 @@ using (select x.adrn, x.refnr, x.idnr, x.leitwegid
 -- Schritt 7: Kontrolle in derselben Sitzung
 --   Erwartet: 0 / 1750 / 1750 / 0 / 128 -> commit; sonst rollback;
 --   (CC: 102 Metro-Kunden neu + 26 behaltene)
+--   Ergebnis 2026-12-31: 0 / 1750 / 1750 / 0 / 128, committet.
 -- -------------------------------------------------------------------------------------
 select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adrn = e.kdnr
          where e.manr = 46 and x.aktion = 'L')                                                  noch_nicht_geloescht
@@ -502,10 +504,18 @@ select (select count(*) from t679erk e join tmp_kd_erechnung_20261231 x on x.adr
 -- rollback;
 
 -- -------------------------------------------------------------------------------------
--- Schritt 8: Schritt 7 in einem NEUEN SQL-Fenster wiederholen, dann im SHCWare einen neuen, einen geänderten und einen gelöschten
+-- Schritt 8: Abfrage unten in einem NEUEN SQL-Fenster, dann im SHCWare einen neuen, einen geänderten und einen gelöschten
 --   Kunden ansehen und mit dem Kunden eine Testrechnung (XR) prüfen. Später löschen: TMP_KD_ERECHNUNG_20261231, nach einigen
 --   Wochen die beiden Sicherungen.
 -- -------------------------------------------------------------------------------------
+
+-- Erwartet: 1755 (2060 - 309 + 4) / 0 / 4 (13496, 31099, 33000, 7) / 5
+select (select count(*) from t679erk e where e.manr = 46) as eintraege
+      ,(select count(*) from t679erk e where e.manr = 46 and e.art <> 'XR') as andere_art
+      ,(select count(*) from t679erk e where e.manr = 46
+          and lower(trim(e.mail)) <> 'rechnungsversand@kbs-gastrotechnik.de') as andere_mail
+      ,(select count(*) from t679erk e where e.manr = 46 and e.mversand = 'J') as manuell
+  from dual;
 
 -- -------------------------------------------------------------------------------------
 -- RÜCKWEG (nur falls nach dem COMMIT etwas nicht stimmt; verwirft auch spätere Pflege dieser Felder)

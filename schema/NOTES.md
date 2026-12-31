@@ -447,6 +447,7 @@ Alles hier gilt als **ungeprüft**, bis es auf der eigenen DB bestätigt ist.
   Branche = `T065SCH` `SART = 'BRANCHE'`, `SCHL = T056AD.KDSTAT`, Text in `TEXT4`.
   Geprüft 2026-12-28 (KBS, MANR 46): 2.058 Sätze in `T679ERK`, **kein Kunde mit mehreren Arten**: 262 × `M`, 1.796 × `XR`.
   `XML_VERSION` ist bei allen `XR` gefüllt (bei `M` leer), `DRUCK` immer; `AUSGABEDATEIEN` bei `XR` fast immer leer (= alles).
+  Seit dem Import am 2026-12-31 (KBS): nur noch `XR`, 1.755 Sätze, Versand an die eigene Adresse der KBS (Ausnahmen siehe Abfragedatei).
   Trigger `T679ERK_PROT_TRIGGER` (Code gelesen, `SHC`): schreibt nur das Änderungsprotokoll `T310CP1`/`T310CP3`, ohne
   `AUSGABEDATEIEN`, `XML_VERSION`, `SAMMELMAIL`, `MVERSAND`; Fehler werden abgefangen. Bei `BS` gibt es keinen Trigger.
 - **Statistik-Tabellen** (fertig verdichtet, für Umsatzauswertungen bevorzugt genutzt):
