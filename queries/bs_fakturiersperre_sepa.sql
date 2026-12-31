@@ -190,3 +190,49 @@ select '3 Auftragskoepfe'
 -- angelegten Aufträge/Lieferungen dieser Kunden. Skript dafür folgt, wenn der Termin feststeht.
 
 -- Grenzfall geklärt (Benutzer 2026-12-31): KZBK 0 = zahlt nicht per Lastschrift, auch wenn ein Mandat hinterlegt ist -> keine Sperre.
+
+-- 6) Werden die alten Lastschriftverfahren (KZBK 1 Abbuchungsauftrag, 2 Einzugsermächtigung) noch verwendet? (nur lesend)
+--    Vergleich mit KZBK 7/8: Rechnungen 2025/2026, Aufträge mit Kennzeichen Bankeinzug (BKEZ), Lastschriftläufe in SHCWare (T770ZAVW)
+with kd as (
+  select a.manr, a.adrn, trim(a.kzbk) kzbk, nvl(a.fr3, 0) inaktiv, a.angelegt
+    from t056ad a
+   where a.manr in (30, 70) and a.sart = 'K'
+     and trim(a.kzbk) in ('1', '2', '7', '8')
+), re as (
+  select r.manr, r.kdnr, max(r.reda) letzte_rechnung
+        ,sum(case when r.reda >= date '2025-01-01' and r.reda < date '2026-01-01' then 1 else 0 end) re_2025
+        ,sum(case when r.reda >= date '2026-01-01' then 1 else 0 end) re_2026
+        ,sum(case when r.reda >= date '2026-01-01' then r.rebe else 0 end) betrag_2026
+    from t084resu r
+   where r.manr in (30, 70)
+   group by r.manr, r.kdnr
+), au as (
+  select b.manr, b.kdnr, count(*) auftraege_bankeinzug
+    from t081auk b
+   where b.manr in (30, 70) and b.bkez = 'J' and b.adat >= date '2026-01-01'
+   group by b.manr, b.kdnr
+)
+select '1 Kunden' bereich, k.manr betrieb
+      ,'Bankeinzug ' || k.kzbk || case k.kzbk when '1' then ' Abbuchungsauftrag (alt)' when '2' then ' Einzugsermaechtigung (alt)'
+                                              when '7' then ' SEPA-Firma' else ' SEPA-Basis' end info
+      ,count(*) kunden
+      ,sum(case when k.inaktiv = 1 then 1 else 0 end) inaktiv
+      ,sum(case when r.re_2025 > 0 then 1 else 0 end) kunden_mit_re_2025
+      ,sum(case when r.re_2026 > 0 then 1 else 0 end) kunden_mit_re_2026
+      ,nvl(sum(r.re_2026), 0) rechnungen_2026
+      ,nvl(sum(r.betrag_2026), 0) betrag_2026
+      ,max(r.letzte_rechnung) letzte_rechnung
+      ,max(k.angelegt) letzter_kunde_angelegt
+      ,nvl(sum(u.auftraege_bankeinzug), 0) auftraege_bkez_2026
+  from kd k
+  left join re r on r.manr = k.manr and r.kdnr = k.adrn
+  left join au u on u.manr = k.manr and u.kdnr = k.adrn
+ group by k.manr, k.kzbk
+union all
+select '2 Lastschriftlaeufe', z.betrieb
+      ,case when z.sepakz = 1 then 'SEPA' else 'altes Verfahren' end
+      ,count(*), null, null, null, null, null, max(z.datum), null, null
+  from t770zavw z
+ where z.betrieb in (30, 70) and z.zahlung = 0
+ group by z.betrieb, case when z.sepakz = 1 then 'SEPA' else 'altes Verfahren' end
+ order by 1, 2, 3;
